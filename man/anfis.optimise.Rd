@@ -58,12 +58,14 @@ fis <- anfis.tipper()
 anfis <- anfis.builder(fis)
 data.num <- 5
 input.num <- length(fis$input)
-input.stack <- matrix(rnorm(data.num*input.num), ncol=input.num)
+input.stack <- matrix(rnorm(data.num * input.num), ncol = input.num)
 y <- matrix(rnorm(data.num))
 data.trn <- cbind(input.stack, y)
 anfis.eval(anfis, input.stack)
-anfis.final <- anfis.optimise(anfis, data.trn, epoch.total=500,
-                                 stepsize=0.01, rate.inc=1.1, rate.dec=0.9)
+anfis.final <- anfis.optimise(anfis, data.trn,
+    epoch.total = 500,
+    stepsize = 0.01, rate.inc = 1.1, rate.dec = 0.9
+)
 }
 \references{
 [1] C. Chen, R. John, J. Twycross, and J. M. Garibaldi, “An extended ANFIS architecture and its learning properties for type-1 and interval type-2 models,” in Proceedings IEEE International Conference on Fuzzy Systems, 2016, pp. 602–609. \cr

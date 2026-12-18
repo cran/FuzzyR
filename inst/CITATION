@@ -1,0 +1,12 @@
+citation(auto = meta)
+
+bibentry(
+    bibtype = "InProceedings",
+    title = "{FuzzyR}: An Extended Fuzzy Logic Toolbox for the {R} Programming Language",
+    author = c(person("Chao", "Chen"), person("Tajul Rosli", "Razak"),
+               person("Jonathan M.", "Garibaldi")),
+    booktitle = "2020 IEEE International Conference on Fuzzy Systems (FUZZ-IEEE)",
+    year = "2020",
+    pages = "1--8",
+    doi = "10.1109/FUZZ48607.2020.9177780"
+)

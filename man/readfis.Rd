@@ -13,5 +13,10 @@ readfis(fileName)
 A fis structure with its values generated from that of the files.
 }
 \description{
-Reads a fis object from a file with the .fis extension, and converts it into a data structure to be used within the environment.
+Read a fuzzy inference system saved with \code{\link{writefis}}.
+}
+\details{
+\strong{Trusted files only.}
+The reader evaluates expressions in the file as R code. Only open files
+that you created or obtained from a trusted source.
 }

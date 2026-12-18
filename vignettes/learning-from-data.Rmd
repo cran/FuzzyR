@@ -1,0 +1,213 @@
+---
+title: "Learning from data with ANFIS"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{08. Learning from data with ANFIS}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Can two measurements of an iris flower help us estimate the length of
+a petal? Here we learn a model from examples, compare its predictions to
+a simple baseline and inspect the largest error. The data come with R.
+You can run this guide in a fresh session.
+
+An **adaptive neuro-fuzzy inference system** (ANFIS) adjusts the parameters
+of a fuzzy model using observations. We use a Takagi-Sugeno-Kang (TSK)
+model. Each rule predicts a number using its own linear equation. An
+observation can match several rules, and the stronger matches contribute
+more to the final prediction.
+
+For a first look at fuzzy labels and writing rules by hand, see
+`vignette("getting-started", package = "FuzzyR")`.
+
+## Prepare the observations
+
+Our inputs are sepal length and petal width. The target is petal length,
+in centimetres. This is a **regression** task. Each row of the numeric
+training matrix must contain the inputs in order, followed by a single
+target in the last column. The species names play no role in the model.
+
+```{r observations}
+library(FuzzyR)
+
+inputs <- c("Sepal.Length", "Petal.Width")
+flowers <- as.matrix(iris[, c(inputs, "Petal.Length")])
+head(flowers, 3)
+```
+
+The 150 rows of `iris` are grouped by species. To include all three groups
+in each part of the data, take the fourth and fifth row of every block
+of five for validation and testing respectively. This fixed split also
+makes it easy to reproduce the example.
+
+```{r split}
+validation_rows <- seq(4, nrow(flowers), by = 5)
+test_rows <- seq(5, nrow(flowers), by = 5)
+
+train <- flowers[-c(validation_rows, test_rows), ]
+validation <- flowers[validation_rows, ]
+test <- flowers[test_rows, ]
+```
+
+- **Training** uses 90 flowers to fit the parameters.
+- **Validation** uses 30 different flowers to choose which fitted model to keep.
+- **Testing** reserves 30 flowers for the final comparison.
+
+Use a split that reflects your own prediction task. For example, when
+forecasting future values, train on earlier observations and evaluate
+on later ones.
+
+## Initialise four rules
+
+Use just the training inputs to set the initial ranges. The rows of
+`bounds` follow the input order, with a minimum and a maximum for each.
+
+```{r ranges}
+bounds <- t(apply(train[, inputs], 2, range))
+bounds
+```
+
+Give each input two bell-shaped type-1 membership functions. A type-1
+function returns one grade per value. The two labels per input give four
+possible pairs. Select all four rules explicitly with `rule.which`.
+
+```{r initialise}
+system_spec <- fis.builder(
+  x.range = bounds,
+  input.num = 2,
+  input.mf.num = c(2, 2),
+  input.mf.type = "T1",
+  rule.which = 1:4
+)
+initial <- anfis.builder(system_spec)
+```
+
+Each of the four rules has three output coefficients, an intercept and
+one slope for each input. For example, a flower that matches the first
+label of both inputs strongly will give the equation for that pair a
+large influence on its prediction.
+
+## Fit and select the model
+
+An epoch is one pass over the training data. We use five passes for
+this small example. The first part of `method` sets how to adjust the
+input membership functions (gradient updates). The second chooses how
+to fit the output equations (least squares).
+
+```{r fit}
+fitted_model <- anfis.optimise(
+  initial,
+  data.trn = train,
+  data.chk = validation,
+  opt.by = "err.chk",
+  epoch.total = 5,
+  stepsize = 0.01,
+  method = c("gradient", "lse")
+)
+```
+
+`opt.by = "err.chk"` selects the model with the lowest validation
+root mean squared error (RMSE) during training. The printed values
+record improvements in that score. An epoch can pass without improving
+it. RMSE has the same units as the target, and smaller values are better.
+
+## Compare predictions on the test set
+
+A useful first comparison is a single linear regression fitted to the
+same training data. For both models, supply only the two inputs when
+predicting. Keep the measured length aside to score the predictions.
+
+```{r compare}
+linear_model <- lm(Petal.Length ~ Sepal.Length + Petal.Width,
+                   data = as.data.frame(train))
+
+x_test <- test[, inputs, drop = FALSE]
+observed <- test[, "Petal.Length"]
+linear <- predict(linear_model, newdata = as.data.frame(x_test))
+predicted <- as.numeric(anfis.eval(fitted_model, x_test))
+
+rmse <- function(actual, estimate) sqrt(mean((actual - estimate)^2))
+round(c(linear = rmse(observed, linear),
+        ANFIS = rmse(observed, predicted)), 3)
+```
+
+On this split, ANFIS gives an RMSE of about 0.32 cm, compared with
+about 0.47 cm for the linear regression. These are results for a single
+small test set. Inspect individual predictions before deciding whether
+the errors are acceptable for your application.
+
+```{r errors, fig.width=5, fig.height=4.6, fig.align="center", fig.cap="Each point is a test flower. The circled point has the largest absolute error."}
+limits <- range(observed, predicted)
+worst <- which.max(abs(predicted - observed))
+plot(observed, predicted, xlim = limits, ylim = limits, asp = 1,
+     pch = 19, col = "#14627A", las = 1,
+     xlab = "Measured petal length (cm)",
+     ylab = "Predicted petal length (cm)")
+abline(a = 0, b = 1, lty = 2, col = "grey40")
+points(observed[worst], predicted[worst], pch = 1, cex = 2,
+       col = "#B34715", lwd = 2)
+```
+
+Points below the diagonal are underestimates. The circled flower has
+a measured petal length of 5.6 cm, while the model predicts about
+4.49 cm. A single error can be substantially larger than the RMSE.
+
+## Predict for a new flower
+
+Keep a matrix even for a single observation. In this example, a flower
+with a 6 cm sepal and a 1.3 cm wide petal has an estimated petal length
+of about 4.27 cm.
+
+```{r new-flower}
+new_flower <- cbind(Sepal.Length = 6, Petal.Width = 1.3)
+round(as.numeric(anfis.eval(fitted_model, new_flower)), 2)
+```
+
+## Compare the two models flower by flower
+
+**Exercise.** Does the smaller RMSE mean ANFIS did better on every
+flower? Use the same test rows for both models. Measure the typical
+miss with mean absolute error (MAE) and count the exceptions.
+
+```{r evaluation}
+measures <- c("MAE", "RMSE")
+summary_scores <- rbind(
+  regression = fuzzyr.accuracy(linear, observed, linear)[measures],
+  ANFIS = fuzzyr.accuracy(predicted, observed, linear)[measures]
+)
+round(summary_scores, 3)
+wins <- abs(predicted - observed) < abs(linear - observed)
+c(ANFIS_closer = sum(wins), total = length(wins))
+stopifnot(sum(wins) > 0, sum(wins) < length(wins),
+          abs(summary_scores["ANFIS", "RMSE"] - rmse(observed, predicted)) < 1e-6)
+```
+
+**Answer.** Each model wins on some flowers. The training procedure
+selected a network by validation RMSE. The choice of metric determines
+how much a few large errors matter. The forecasting example explores
+this choice with a seasonal benchmark.
+
+## Adapt this example
+
+- Preserve the training units and column order. When selecting one row
+  of an input matrix in R, use `drop = FALSE` to keep its dimensions.
+- Check that each input varies in the training data and that all values
+  are finite. Review new observations outside the training ranges before
+  relying on the predictions.
+- Keep the rule count small at first. Three labels on each of four inputs
+  already give 81 combinations. Update `input.num`, `input.mf.num` and
+  `rule.which` together when you change the design. See `?fis.builder`.
+- Compare candidate settings on validation data. If you use test results
+  to revise the model, use fresh observations for the final assessment.
+
+---
+
+**Learning guide 08 of 10**
+
+[Previous · Combine equations with TSK rules](tsk-models.html)
+
+[Next · Measure forecast accuracy](accuracy-measures.html)

@@ -15,7 +15,7 @@ convertfis(fis, option = "s2n", ...)
 See details below for more information.}
 }
 \value{
-Membership grade(s)
+A copy of the system with updated input fuzzification settings.
 }
 \description{
 Convert a fis object from one type to another (e.g. from singleton to non-singleton)
@@ -27,15 +27,19 @@ Convert a fis object from one type to another (e.g. from singleton to non-single
 
 Usage:
 \enumerate{
-\item convertfis(fis, option, mf.params, fuzzification.method, fuzzification.params)
-\item convertfis(fis, option, mf.params, fuzzification.method, fuzzification.params, firing.method)
+\item convertfis(fis, option, fuzzification.method, fuzzification.params)
+\item convertfis(fis, option, fuzzification.method, fuzzification.params, firing.method)
 }
 }
 \examples{
 fis <- tipper()
-fis.ns.1 <- convertfis(fis, option='s2n', fuzzification.method='gauss', fuzzification.params=1)
-fis.ns.2 <- convertfis(fis, option='s2n', fuzzification.method='gauss', fuzzification.params=1,
-                         firing.method='tnorm.min.max')
+fis.ns.1 <- convertfis(fis, option = "s2n",
+    fuzzification.method = "gauss", fuzzification.params = 1
+)
+fis.ns.2 <- convertfis(fis,
+    option = "s2n", fuzzification.method = "gauss", fuzzification.params = 1,
+    firing.method = "tnorm.min.max"
+)
 }
 \author{
 Chao Chen

@@ -10,7 +10,7 @@
 #' Built-in membership function types are: 'gbellmf', 'it2gbellmf', 'singletonmf', 'linearmf', 'gaussmf', 'trapmf', 'trimf'.
 #' \cr \cr mf.params for
 #' \itemize{
-#' \item 'gbellmf' is c(\code{a, b, c}), where \code{a} denotes the width, \code{b} is usually positive and {c} locates the center of the curve.
+#' \item 'gbellmf' is c(\code{a, b, c}), where \code{a} denotes the width, \code{b} is usually positive and \code{c} locates the center of the curve.
 #' \cr \item 'it2gbellmf' is c(\code{a.lower, a.upper, b, c}), where \code{a.upper > a.lower} when \code{b > 0} and \code{a.upper < a.lower} when \code{b < 0}
 #' \cr \item 'singletonmf' is c(\code{c}), where \code{c} is the location where the membership grade is 1.
 #' \cr \item 'linearmf' is c(\code{...}), which are the coefficients of the linear membership function.
@@ -22,7 +22,7 @@
 #' @return The desired type of membership function f(x),
 #' where x is a generic element of U, which is the universe of discourse for a fuzzy set
 #' @examples
-#' mf <- genmf('gbellmf', c(1,2,3))
+#' mf <- genmf("gbellmf", c(1, 2, 3))
 #' evalmf(1:10, mf)
 #' @author Chao Chen
 #' @export
@@ -41,8 +41,8 @@ genmf <- function(mf.type, mf.params) {
 #' @param mf.params The parameters for a member function
 #' @return Membership grade(s)
 #' @examples
-#' evalmftype(5, mf.type=gbellmf, mf.params=c(1,2,3))
-#' evalmftype(1:10, mf.type=gbellmf, mf.params=c(1,2,3))
+#' evalmftype(5, mf.type = gbellmf, mf.params = c(1, 2, 3))
+#' evalmftype(1:10, mf.type = gbellmf, mf.params = c(1, 2, 3))
 #' @author Chao Chen
 #' @export
 
@@ -54,9 +54,9 @@ evalmftype <- function(x, mf.type, mf.params) {
 
 #' @title Evaluate fuzzy membership function
 #' @description
-#' To obtain the corresponding membership grade(s) for given crsip input(s) x
+#' To obtain the corresponding membership grade(s) for given crisp input(s) x
 #'
-#' @param ... For singleton fuzzification: x, mf.type, mf.params; x, mf. \cr Four additional parameters need to be used for non-singleton fuzzification: fuzzification.method, fuzzification.params, firing.method and input.range. 
+#' @param ... For singleton fuzzification: x, mf.type, mf.params; x, mf. \cr Four additional parameters need to be used for non-singleton fuzzification: fuzzification.method, fuzzification.params, firing.method and input.range.
 #' See details below for more information.
 #' @details
 #' * x - the crisp input(s) on the universe of discourse for corresponding antecedent membership function \cr
@@ -72,16 +72,20 @@ evalmftype <- function(x, mf.type, mf.params) {
 #' 1. evalmf(x, mf, fuzzification.method, fuzzification.params, firing.method, input.range )
 #' @return Membership grade(s)
 #' @examples
-#' evalmf(5, mf.type=gbellmf, mf.params=c(1,2,3))
-#' evalmf(1:10, mf.type=gbellmf, mf.params=c(1,2,3))
-#' evalmf(1:10, mf.type=gbellmf, mf.params=c(1,2,3), fuzzification.method='gauss',
-#'          fuzzification.params=1, firing.method='tnorm.min.max', input.range=c(0,10))
+#' evalmf(5, mf.type = gbellmf, mf.params = c(1, 2, 3))
+#' evalmf(1:10, mf.type = gbellmf, mf.params = c(1, 2, 3))
+#' evalmf(1:10,
+#'     mf.type = gbellmf, mf.params = c(1, 2, 3), fuzzification.method = "gauss",
+#'     fuzzification.params = 1, firing.method = "tnorm.min.max", input.range = c(0, 10)
+#' )
 #'
-#' mf <- genmf('gbellmf', c(1,2,3))
+#' mf <- genmf("gbellmf", c(1, 2, 3))
 #' evalmf(5, mf)
 #' evalmf(1:10, mf)
-#' evalmf(1:10, mf, fuzzification.method='gauss', fuzzification.params=1,
-#'          firing.method='tnorm.min.max', input.range=c(0,10))
+#' evalmf(1:10, mf,
+#'     fuzzification.method = "gauss", fuzzification.params = 1,
+#'     firing.method = "tnorm.min.max", input.range = c(0, 10)
+#' )
 #' @author Chao Chen
 #' @export
 #' @md
@@ -97,8 +101,7 @@ evalmf <- function(...) {
         MF <- params[[2]]
     } else if (params.len == 6 || params.len == 7) {
         return(evalmf.ns(...))
-    }
-    else {
+    } else {
         stop("incorrect parameters")
     }
 
@@ -124,26 +127,29 @@ evalmf.ns <- function(...) {
 
     # idx: params index for fuzzification.method
     idx <- params.len - 3
-    fuzzification.method <- paste0(params[[idx]], '.fuzzification')
+    fuzzification.method <- params[[idx]]
+    if (!endsWith(fuzzification.method, ".fuzzification")) {
+        fuzzification.method <- paste0(fuzzification.method, ".fuzzification")
+    }
     fuzzification.params <- params[[idx + 1]]
-    # X: fuzzified inputs based on non-singleton fuzzification
-    X <- sapply(x, x.fuzzification, f = fuzzification.method, m = fuzzification.params)
+    # Keep the lower and upper functions of each IT2 input together.
+    X <- lapply(x, x.fuzzification, f = fuzzification.method, m = fuzzification.params)
 
     firing.method <- params[[idx + 2]]
-    # x.range: the domain of discourse for the input variable 
+    # x.range: the domain of discourse for the input variable
     x.range <- params[[idx + 3]]
 
     tmp <- unlist(strsplit(firing.method, "\\."))
-    if (length(tmp) == 3 && tmp[1] == 'tnorm' && tmp[3] == 'max') {
+    if (length(tmp) == 3 && tmp[1] == "tnorm" && tmp[3] == "max") {
         tnorm.operator <- tmp[2]
         result <- sapply(X, fuzzy.firing, operator = tnorm.operator, ante.mf = MF, lower = x.range[1], upper = x.range[2])
-    } else if (tmp[1] == 'tnorm' && tmp[3] == 'defuzz') {
+    } else if (tmp[1] == "tnorm" && tmp[3] == "defuzz") {
         tnorm.operator <- tmp[2]
         defuzz.type <- tmp[4]
         result <- sapply(X, fuzzy.firing.defuzz, operator = tnorm.operator, ante.mf = MF, lower = x.range[1], upper = x.range[2], defuzz.type)
-    } else if (tmp[1] == 'similarity') {
+    } else if (tmp[1] == "similarity") {
         similarity.type <- tmp[2]
-        fuzzy.firing.fun <- match.fun(paste0('fuzzy.firing.similarity.', similarity.type))
+        fuzzy.firing.fun <- match.fun(paste0("fuzzy.firing.similarity.", similarity.type))
         result <- sapply(X, fuzzy.firing.fun, ante.mf = MF, lower = x.range[1], upper = x.range[2])
     } else {
         stop(paste0("firing.method '", firing.method, "' is not supported"))
@@ -166,16 +172,15 @@ evalmf.ns <- function(...) {
 #' @details
 #' This is not an external function. It should be used through \code{\link{genmf}}.
 #' @examples
-#' mf <- gbellmf(c(1,2,3))
+#' mf <- gbellmf(c(1, 2, 3))
 #' # This is the same as:
-#' mf <- genmf('gbellmf', c(1,2,3))
+#' mf <- genmf("gbellmf", c(1, 2, 3))
 #'
 #' evalmf(5, mf)
 #' @author Chao Chen
 #' @export
 
 gbellmf <- function(mf.params) {
-
     if (length(mf.params) != 3 && length(mf.params) != 4) {
         stop("improper parameters for generalised bell membership function")
     }
@@ -193,7 +198,6 @@ gbellmf <- function(mf.params) {
     gbellmf <- function(x) {
         h / (1 + (((x - c) / a)^2)^b)
     }
-
 }
 
 
@@ -204,23 +208,22 @@ gbellmf <- function(mf.params) {
 #' @param mf.params the parameters c(a, b) or c(a, b, h) for a generalised bell membership function
 #' @return The gbell MF centred at the crisp point x
 #' @examples
-#' mf <- gbell.fuzzification(3, c(1,2))
+#' mf <- gbell.fuzzification(3, c(1, 2))
 #' # This is the same as:
-#' mf <- genmf('gbellmf', c(1,2,3))
+#' mf <- genmf("gbellmf", c(1, 2, 3))
 #'
 #' evalmf(1:10, mf)
 #' @author Chao Chen
 #' @export
 
 gbell.fuzzification <- function(x, mf.params) {
-
     if (length(mf.params) != 2 && length(mf.params) != 3) {
         stop("improper parameters for gbellmf fuzzification")
     }
 
     mf.params <- append(mf.params, x, 2)
 
-    genmf('gbellmf', mf.params)
+    genmf("gbellmf", mf.params)
 }
 
 
@@ -234,7 +237,6 @@ gbell.fuzzification <- function(x, mf.params) {
 ##      , where x is a generic element of U, which is the universe of discourse of a fuzzy set X
 
 it2gbellmf <- function(mf.params) {
-
     if (length(mf.params) != 4 && length(mf.params) != 6) {
         stop("improper parameters for generalised bell membership function")
     }
@@ -275,14 +277,13 @@ it2gbellmf <- function(mf.params) {
 ##      , where x is a generic element of U, which is the universe of discourse of a fuzzy set X
 
 it2gbell.fuzzification <- function(x, mf.params) {
-
     if (length(mf.params) != 3 && length(mf.params) != 5) {
         stop("improper parameters for it2gbellmf fuzzification")
     }
 
     mf.params <- append(mf.params, x, 3)
 
-    genmf('it2gbellmf', mf.params)
+    genmf("it2gbellmf", mf.params)
 }
 
 
@@ -297,14 +298,13 @@ it2gbell.fuzzification <- function(x, mf.params) {
 #' @examples
 #' mf <- singletonmf(3)
 #' # This is the same as:
-#' mf <- genmf('singletonmf', 3)
+#' mf <- genmf("singletonmf", 3)
 #'
 #' evalmf(1:10, mf)
 #' @author Chao Chen
 #' @export
 
 singletonmf <- function(mf.params) {
-
     if (length(mf.params) != 1 && length(mf.params) != 2) {
         stop("improper parameters for singleton membership function")
     }
@@ -320,7 +320,6 @@ singletonmf <- function(mf.params) {
     singletonmf <- function(x) {
         ifelse(x == x.prime, h, 0)
     }
-
 }
 
 
@@ -337,13 +336,12 @@ singletonmf <- function(mf.params) {
 #' @export
 
 singleton.fuzzification <- function(x, mf.params = NULL) {
-
     if (!is.null(mf.params) && length(mf.params) != 1) {
         stop("improper parameters for singleton fuzzification")
     }
 
     mf.params <- c(x, mf.params)
-    genmf('singletonmf', mf.params)
+    genmf("singletonmf", mf.params)
 }
 
 
@@ -356,7 +354,6 @@ singleton.fuzzification <- function(x, mf.params = NULL) {
 #' @export
 
 linearmf <- function(mf.params) {
-
     if (length(mf.params) < 2) {
         stop("improper parameters for linear membership function")
     }
@@ -364,7 +361,6 @@ linearmf <- function(mf.params) {
     linearmf <- function(x) {
         x %*% mf.params
     }
-
 }
 
 
@@ -381,24 +377,21 @@ gaussmf <- function(mf.params) {
     gaussmf <- function(x) {
         exp(-(x - c)^2 / (2 * sig^2)) * h
     }
-
 }
 
 
 gauss.fuzzification <- function(x, mf.params) {
-
     if (length(mf.params) != 1 && length(mf.params) != 2) {
         stop("improper parameters for gaussmf fuzzification")
     }
 
     mf.params <- append(mf.params, x, 1)
 
-    genmf('gaussmf', mf.params)
+    genmf("gaussmf", mf.params)
 }
 
 
 it2gaussmf <- function(mf.params) {
-
     if (length(mf.params) != 4 && length(mf.params) != 6) {
         stop("improper parameters for it2gaussmf membership function")
     }
@@ -442,9 +435,9 @@ trapmf <- function(mf.params) {
 
     trapmf <- function(x) {
         y <- pmax(pmin((x - a) / (b - a), h, (d - x) / (d - c)), 0)
-        y[is.na(y)] = h; y
+        y[is.na(y)] <- h
+        y
     }
-
 }
 
 
@@ -473,12 +466,14 @@ it2trapmf <- function(x, mf.params) {
 
     it2trapmf.lower <- function(x) {
         y <- pmax(pmin((x - a.lower) / (b.lower - a.lower), h.lower, (d.lower - x) / (d.lower - c.lower)), 0)
-        y[is.na(y)] = h.lower; y
+        y[is.na(y)] <- h.lower
+        y
     }
 
     it2trapmf.upper <- function(x) {
         y <- pmax(pmin((x - a.upper) / (b.upper - a.upper), h.upper, (d.upper - x) / (d.upper - c.upper)), 0)
-        y[is.na(y)] = h.upper; y
+        y[is.na(y)] <- h.upper
+        y
     }
 
     it2trapmf <- c(it2trapmf.lower, it2trapmf.upper)
@@ -498,9 +493,9 @@ trimf <- function(mf.params) {
 
     trimf <- function(x) {
         y <- h * pmax(pmin((x - a) / (b - a), (c - x) / (c - b)), 0)
-        y[is.na(y)] = h; y
+        y[is.na(y)] <- h
+        y
     }
-
 }
 
 
@@ -523,12 +518,14 @@ it2trimf <- function(mf.params) {
 
     it2trimf.lower <- function(x) {
         y <- h.lower * pmax(pmin((x - a.lower) / (b.lower - a.lower), (c.lower - x) / (c.lower - b.lower)), 0)
-        y[is.na(y)] = h.lower; y
+        y[is.na(y)] <- h.lower
+        y
     }
 
     it2trimf.upper <- function(x) {
         y <- h.upper * pmax(pmin((x - a.upper) / (b.upper - a.upper), (c.upper - x) / (c.upper - b.upper)), 0)
-        y[is.na(y)] = h.upper; y
+        y[is.na(y)] <- h.upper
+        y
     }
 
     it2trimf <- c(it2trimf.lower, it2trimf.upper)
@@ -536,13 +533,11 @@ it2trimf <- function(mf.params) {
 
 
 tri.fuzzification <- function(x, mf.params) {
-
     if (length(mf.params) != 2 && length(mf.params) != 3) {
         stop("improper parameters for trimf fuzzification")
     }
 
     mf.params <- append(mf.params, x, 1)
 
-    genmf('trimf', mf.params)
+    genmf("trimf", mf.params)
 }
-

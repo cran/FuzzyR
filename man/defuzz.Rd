@@ -20,5 +20,5 @@ Returns a defuzzified crisp value (double).
 Defuzzifies a given set of values using a specified range and defuzzification type producing a crisp value.
 }
 \examples{
-Crisp_value = defuzz(1:10, c(1.5, 5), "centroid")
+Crisp_value <- defuzz(1:3, c(0.2, 1, 0.2), "centroid")
 }

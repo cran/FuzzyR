@@ -48,7 +48,7 @@ A two dimensional graph displaying all the firing strength produced by given met
 Plots a 2D graph of the firing strength for a antecedent produced by different inference method
 }
 \examples{
-cmp.firing(1, 'gaussmf', c(1, 2.5, 1), 'gbell', c(0.4, 2), step=100)
+cmp.firing(1, "gaussmf", c(1, 2.5, 1), "gbell", c(0.4, 2), step = 100)
 
 }
 \author{

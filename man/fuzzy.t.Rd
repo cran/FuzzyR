@@ -18,8 +18,8 @@ A membership function, which is the t-norm/t-conorm of membership functions
 To conduct t-norm or t-conorm operation for given fuzzy member functions
 }
 \examples{
-mf1 <- genmf(gbellmf, c(1,2,3))
-mf2 <- genmf(gbellmf, c(4,5,6))
+mf1 <- genmf(gbellmf, c(1, 2, 3))
+mf2 <- genmf(gbellmf, c(4, 5, 6))
 mf3 <- fuzzy.t(max, mf1, mf2)
 tmp1 <- evalmf(1:10, mf1)
 tmp2 <- evalmf(1:10, mf2)

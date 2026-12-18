@@ -18,9 +18,9 @@ The gbell MF centred at the crisp point x
 To generate a fuzzy membership function based on generalised bell fuzzification for the given crisp input x
 }
 \examples{
-mf <- gbell.fuzzification(3, c(1,2))
+mf <- gbell.fuzzification(3, c(1, 2))
 # This is the same as:
-mf <- genmf('gbellmf', c(1,2,3))
+mf <- genmf("gbellmf", c(1, 2, 3))
 
 evalmf(1:10, mf)
 }

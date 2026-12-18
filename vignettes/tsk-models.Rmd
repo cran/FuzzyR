@@ -1,0 +1,173 @@
+---
+title: "How TSK rules combine local equations"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{07. How TSK rules combine local equations}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.8, fig.align = "center")
+```
+
+A restaurant wants to increase the base tip for *good* service by two
+percentage points. Will every diner with good service get exactly two
+points more? We can calculate the effect of the edit before we make it.
+
+## Read the rule equations
+
+A Mamdani rule assigns a fuzzy label to the output. A
+**Takagi–Sugeno–Kang** (TSK) rule computes a number. In a first-order
+TSK model each rule has its own linear equation with an intercept. The
+model blends these local predictions using the rules' firing strengths.
+
+```{r model}
+library(FuzzyR)
+model <- tipper.tsk()
+showrule(model)
+lapply(model$input, function(x) x$range)
+```
+
+Service runs from 0 to 10, but food runs from 0 to **15** here. The
+ordinary `tipper()` uses 0 to 10 for both and also has different input
+curves and rules. Comparing their tips directly would change several
+things at once.
+
+Read the coefficients from the output labels. Each `linearmf` stores
+the intercept first, followed by one coefficient per input in model order.
+These three rules use the three output labels in order.
+
+```{r equations}
+labels <- model$output[[1]]$mf
+coef_table <- t(vapply(labels, function(x) x$params, numeric(3)))
+rownames(coef_table) <- vapply(labels, function(x) x$name, character(1))
+colnames(coef_table) <- c("base", "service", "food")
+coef_table
+
+meal <- c(service = 5, food = 8)
+local_tip <- as.numeric(coef_table %*% c(1, meal))
+local_tip
+```
+
+The average rule gives `10 + 0.5 * 5 + 0.5 * 8 = 16.5`.
+The other two equations give 6.5 and 26.5. The leading 1 in `c(1, meal)`
+multiplies the intercept. All three equations use both scores.
+
+## Calculate each rule's share
+
+This model uses generalised bells (`gbellmf`). A bell has a width,
+a shape parameter, a centre and optionally a height. At one width
+from its centre, a unit-height bell has grade 0.5. Inspect the *good*
+bell and evaluate every input label at this meal's scores.
+
+```{r grades}
+model$input[[1]]$mf[[2]]$params
+grades <- function(variable, score) {
+  vapply(variable$mf, function(label) {
+    as.numeric(evalmf(score, label$type, label$params))
+  }, numeric(1))
+}
+service <- grades(model$input[[1]], meal[1])
+food <- grades(model$input[[2]], meal[2])
+round(service, 4)
+round(food, 4)
+```
+
+The first and third rules use product AND. The middle rule tests
+service alone. Its food condition is 0 in the rule table, so it skips
+that condition. Food still appears in its output equation.
+
+```{r blend}
+strength <- c(service[1] * food[1], service[2], service[3] * food[2])
+share <- strength / sum(strength)
+parts <- cbind(strength, share, local_tip, contribution = share * local_tip)
+rownames(parts) <- rownames(coef_table)
+round(parts, 5)
+blended <- sum(parts[, "contribution"])
+prediction <- as.numeric(evalfis(meal, model))
+round(c(by_hand = blended, model = prediction), 4)
+stopifnot(abs(sum(share) - 1) < 1e-6, abs(blended - prediction) < 1e-4)
+```
+
+The middle rule has about 94.31% of the total strength. The generous
+rule pulls the final answer above 16.5%, to **17.07%**. In this example
+the positive bell grades give a positive sum. Check that sum before
+normalising a set of strengths yourself.
+
+## Predict the effect of a change
+
+**Exercise.** Raise the middle intercept from 10 to 12. The input
+curves stay fixed. Multiply the rule's share by 2 to predict the
+increase, then test it.
+
+```{r revise}
+revised <- model
+revised$output[[1]]$mf[[2]]$params[1] <- 12
+increase <- as.numeric(evalfis(meal, revised)) - prediction
+round(c(expected = 2 * share[2], actual = increase), 4)
+stopifnot(abs(increase - 2 * share[2]) < 1e-4)
+```
+
+**Answer.** The tip increases by **1.89 percentage points**. The edit
+has its full effect only if the middle rule takes the entire share.
+
+```{r curve, fig.cap="For a fixed food score of 8, the increase tracks the share of the good-service rule."}
+orders <- cbind(service = seq(0, 10, by = 0.1), food = 8)
+delta <- as.numeric(evalfis(orders, revised)) - as.numeric(evalfis(orders, model))
+plot(orders[, 1], delta, type = "l", lwd = 2, col = "#14627A",
+     xlab = "Service score", ylab = "Increase (percentage points)",
+     ylim = c(0, 2.1), las = 1)
+abline(h = 2, col = "grey55", lty = 2)
+points(5, increase, pch = 19, col = "#B34715")
+```
+
+## Check the calculation inside ANFIS
+
+`anfis.builder()` turns this same TSK specification into a network.
+There is no training in this step. Before fitting anything, verify that
+the network reproduces the original tips across the slice.
+
+```{r network}
+network <- anfis.builder(model)
+from_network <- as.numeric(anfis.eval(network, orders))
+direct <- as.numeric(evalfis(orders, model))
+stopifnot(max(abs(direct - from_network)) < 1e-4)
+```
+
+For a closer look, follow one row through the network. The input layer
+encodes the scores, layer 1 evaluates labels and layer 2 computes rule
+strengths. Layer 4's local equations provide the rule outputs. The
+selection and normalisation steps determine their shares, and the
+last two layers weight and add the contributions.
+
+```{r layers}
+x <- matrix(meal, nrow = 1)
+inputs <- anfis.LI.eval(network, x)
+matches <- anfis.L1.eval(network, inputs, x)
+firing <- anfis.L2.eval(network, matches)
+equations <- anfis.L4.mf.eval(network, x)
+selected <- anfis.L2.which(network, firing, equations)
+weights <- anfis.L3.eval(network, firing, selected)
+pieces <- anfis.L4.eval(weights, equations)
+result <- anfis.L5.eval(pieces)
+round(cbind(by_hand = share, network = unlist(weights)), 5)
+stopifnot(max(abs(share - unlist(weights))) < 1e-4,
+          abs(as.numeric(result) - prediction) < 1e-4)
+```
+
+For routine predictions, use `evalfis()` for a FIS or `anfis.eval()`
+for a network. The layer functions help locate a discrepancy in a
+particular rule. Next we will estimate both the bell parameters and the
+coefficients from examples.
+
+---
+
+**Learning guide 07 of 10**
+
+[Previous · Calculate a range of possible outputs](type-reduction.html)
+
+[Next · Train an ANFIS model](learning-from-data.html)

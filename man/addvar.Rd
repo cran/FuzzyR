@@ -48,7 +48,7 @@ A fis with the new variable added.
 Adds an input or output variable to a fis object.
 }
 \examples{
-fis <- newfis('tipper')
-fis <- addvar(fis, 'input', 'service', c(0, 10))
-fis <- addvar(fis, 'input', 'service', c(0, 10), 'gauss', 0.5, 'tnorm.min.max')
+fis <- newfis("tipper")
+fis <- addvar(fis, "input", "service", c(0, 10))
+fis <- addvar(fis, "input", "service", c(0, 10), "gauss", 0.5, "tnorm.min.max")
 }

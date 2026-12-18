@@ -23,7 +23,7 @@ according to type and parameters
 Built-in membership function types are: 'gbellmf', 'it2gbellmf', 'singletonmf', 'linearmf', 'gaussmf', 'trapmf', 'trimf'.
 \cr \cr mf.params for
 \itemize{
-\item 'gbellmf' is c(\code{a, b, c}), where \code{a} denotes the width, \code{b} is usually positive and {c} locates the center of the curve.
+\item 'gbellmf' is c(\code{a, b, c}), where \code{a} denotes the width, \code{b} is usually positive and \code{c} locates the center of the curve.
 \cr \item 'it2gbellmf' is c(\code{a.lower, a.upper, b, c}), where \code{a.upper > a.lower} when \code{b > 0} and \code{a.upper < a.lower} when \code{b < 0}
 \cr \item 'singletonmf' is c(\code{c}), where \code{c} is the location where the membership grade is 1.
 \cr \item 'linearmf' is c(\code{...}), which are the coefficients of the linear membership function.
@@ -34,7 +34,7 @@ Built-in membership function types are: 'gbellmf', 'it2gbellmf', 'singletonmf', 
 Note that users are able to define their own membership functions.
 }
 \examples{
-mf <- genmf('gbellmf', c(1,2,3))
+mf <- genmf("gbellmf", c(1, 2, 3))
 evalmf(1:10, mf)
 }
 \author{

@@ -10,9 +10,9 @@
 #' @return The corresponding fuzzy membership function
 #' @examples
 #' x <- 3
-#' mf <- x.fuzzification(gbell.fuzzification, x, c(1,2))
+#' mf <- x.fuzzification(gbell.fuzzification, x, c(1, 2))
 #' # This is the same as:
-#' mf <- genmf(gbellmf, c(1,2,x))
+#' mf <- genmf(gbellmf, c(1, 2, x))
 #'
 #' evalmf(1:10, mf)
 #' @author Chao Chen
@@ -31,19 +31,18 @@ x.fuzzification <- function(fuzzification.method, x, mf.params) {
 #' @param ... fuzzy membership functions
 #' @return A membership function, which is the t-norm of membership functions
 #' @examples
-#' mf1 <- genmf(gbellmf, c(1,2,3))
-#' mf2 <- genmf(gbellmf, c(4,5,6))
+#' mf1 <- genmf(gbellmf, c(1, 2, 3))
+#' mf2 <- genmf(gbellmf, c(4, 5, 6))
 #' mf3 <- fuzzy.tnorm(prod, mf1, mf2)
 #' tmp1 <- evalmf(1:10, mf1)
 #' tmp2 <- evalmf(1:10, mf2)
 #' tmp3 <- evalmf(1:10, mf3)
-#' identical(tmp3, tmp1*tmp2)
+#' identical(tmp3, tmp1 * tmp2)
 #' tmp3
 #' @author Chao Chen
 #' @export
 
 fuzzy.tnorm <- function(operator, ...) {
-
     operator <- match.fun(operator)
     operator.list <- c(min, prod)
 
@@ -62,8 +61,8 @@ fuzzy.tnorm <- function(operator, ...) {
 #' @param ... fuzzy membership functions
 #' @return A membership function, which is the t-conorm of membership functions
 #' @examples
-#' mf1 <- genmf(gbellmf, c(1,2,3))
-#' mf2 <- genmf(gbellmf, c(4,5,6))
+#' mf1 <- genmf(gbellmf, c(1, 2, 3))
+#' mf2 <- genmf(gbellmf, c(4, 5, 6))
 #' mf3 <- fuzzy.tconorm(max, mf1, mf2)
 #' tmp1 <- evalmf(1:10, mf1)
 #' tmp2 <- evalmf(1:10, mf2)
@@ -74,7 +73,6 @@ fuzzy.tnorm <- function(operator, ...) {
 #' @export
 
 fuzzy.tconorm <- function(operator, ...) {
-
     operator <- match.fun(operator)
     operator.list <- c(max)
 
@@ -93,8 +91,8 @@ fuzzy.tconorm <- function(operator, ...) {
 #' @param ... fuzzy membership functions
 #' @return A membership function, which is the t-norm/t-conorm of membership functions
 #' @examples
-#' mf1 <- genmf(gbellmf, c(1,2,3))
-#' mf2 <- genmf(gbellmf, c(4,5,6))
+#' mf1 <- genmf(gbellmf, c(1, 2, 3))
+#' mf2 <- genmf(gbellmf, c(4, 5, 6))
 #' mf3 <- fuzzy.t(max, mf1, mf2)
 #' tmp1 <- evalmf(1:10, mf1)
 #' tmp2 <- evalmf(1:10, mf2)
@@ -105,12 +103,14 @@ fuzzy.tconorm <- function(operator, ...) {
 #' @export
 
 fuzzy.t <- function(operator, ...) {
-
     operator <- match.fun(operator)
     mf.list <- list(...)
 
     fuzzy.t <- function(x) {
-        mfx <- sapply(mf.list, function(mf) { FUN <- match.fun(mf); FUN(x) })
+        mfx <- sapply(mf.list, function(mf) {
+            FUN <- match.fun(mf)
+            FUN(x)
+        })
         mfx <- matrix(mfx, nrow = length(x))
         apply(mfx, 1, operator)
     }
@@ -127,15 +127,14 @@ fuzzy.t <- function(operator, ...) {
 #' @param upper upper bound of the input
 #' @return the rule firing strenth
 #' @examples
-#' x.mf <- x.fuzzification(gbell.fuzzification, 3, c(1,2))
-#' ante.mf <- genmf(gbellmf, c(1,2,6))
-#' firing.strength <- fuzzy.firing(min, x.mf, ante.mf, lower=0, upper=10)
+#' x.mf <- x.fuzzification(gbell.fuzzification, 3, c(1, 2))
+#' ante.mf <- genmf(gbellmf, c(1, 2, 6))
+#' firing.strength <- fuzzy.firing(min, x.mf, ante.mf, lower = 0, upper = 10)
 #' firing.strength
 #' @author Chao Chen
 #' @export
 
 fuzzy.firing <- function(operator, x.mf, ante.mf, lower, upper) {
-
     x.mf <- c(x.mf)
     ante.mf <- c(ante.mf)
 
@@ -144,7 +143,7 @@ fuzzy.firing <- function(operator, x.mf, ante.mf, lower, upper) {
 
     if (length(x.mf) > 1 || length(ante.mf) > 1) {
         firing.mf <- fuzzy.tnorm(operator, x.mf[[length(x.mf)]], ante.mf[[length(ante.mf)]])
-        #firing.mf <- fuzzy.tnorm(operator, tail(x.mf, 1)[[1]], tail(ante.mf,1)[[1]])
+        # firing.mf <- fuzzy.tnorm(operator, tail(x.mf, 1)[[1]], tail(ante.mf,1)[[1]])
         firing.strength <- c(firing.strength, fuzzy.optimise(firing.mf, lower, upper))
     }
 
@@ -153,7 +152,6 @@ fuzzy.firing <- function(operator, x.mf, ante.mf, lower, upper) {
 
 
 fuzzy.firing.defuzz <- function(operator, x.mf, ante.mf, lower, upper, defuzz.type) {
-
     x.mf <- c(x.mf)
     ante.mf <- c(ante.mf)
 
@@ -178,16 +176,16 @@ fuzzy.firing.similarity.set <- function(x.mf, ante.mf, lower, upper) {
     x.mf <- c(x.mf)
     ante.mf <- c(ante.mf)
 
-    mf.intersection <- fuzzy.tnorm('min', x.mf[[1]], ante.mf[[1]])
-    mf.union <- fuzzy.tconorm('max', x.mf[[1]], ante.mf[[1]])
+    mf.intersection <- fuzzy.tnorm("min", x.mf[[1]], ante.mf[[1]])
+    mf.union <- fuzzy.tconorm("max", x.mf[[1]], ante.mf[[1]])
 
     integration.intersection <- integrate(mf.intersection, lower, upper)$value
     integration.union <- integrate(mf.union, lower, upper)$value
     firing.strength <- integration.intersection / integration.union
 
     if (length(x.mf) > 1 || length(ante.mf) > 1) {
-        mf.intersection <- fuzzy.tnorm('min', x.mf[[length(x.mf)]], ante.mf[[length(ante.mf)]])
-        mf.union <- fuzzy.tconorm('max', x.mf[[length(x.mf)]], ante.mf[[length(ante.mf)]])
+        mf.intersection <- fuzzy.tnorm("min", x.mf[[length(x.mf)]], ante.mf[[length(ante.mf)]])
+        mf.union <- fuzzy.tconorm("max", x.mf[[length(x.mf)]], ante.mf[[length(ante.mf)]])
 
         integration.intersection <- integrate(mf.intersection, lower, upper)$value
         integration.union <- integrate(mf.union, lower, upper)$value
@@ -206,8 +204,8 @@ fuzzy.firing.similarity.set <- function(x.mf, ante.mf, lower, upper) {
 #' @param upper upper bound of the input
 #' @return an approximation of the maximum membership grade in the given domain
 #' @examples
-#' mf <- genmf(gbellmf, c(1,2,3))
-#' x <- seq(4, 5, by=0.01)
+#' mf <- genmf(gbellmf, c(1, 2, 3))
+#' x <- seq(4, 5, by = 0.01)
 #' max(evalmf(x, mf))
 #' fuzzy.optimise(mf, 4, 5)
 #' @author Chao Chen
@@ -219,7 +217,7 @@ fuzzy.optimise <- function(fuzzy.mf, lower, upper) {
         fuzzy.mf(lower)
     } else {
         max1 <- optimise(fuzzy.mf, c(lower, upper), maximum = T, tol = 6.32e-10)$objective
-        max2 <- fuzzy.mf(seq(lower, upper, length.out=100))
+        max2 <- fuzzy.mf(seq(lower, upper, length.out = 100))
         max(max1, max2)
     }
 }
@@ -244,7 +242,6 @@ fuzzy.optimise <- function(fuzzy.mf, lower, upper) {
 ## @author Chao Chen
 
 ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
-
     if (sum(wl > wr)) {
         stop("the lower bound should be no larger than upper bound")
     } else if (sum(wl < 0) || sum(wr < 0)) {
@@ -255,7 +252,7 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
     wr.which <- rep(TRUE, length(wr))
     k <- NULL
 
-    s1 = sum(wl)
+    s1 <- sum(wl)
     if (identical(wl, wr)) {
         if (s1 != 0) {
             y <- wl %*% f / s1
@@ -268,11 +265,10 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
         } else {
             y <- min(f[wr != 0])
         }
-        wr.which[-which(f == y)] = FALSE
+        wr.which[-which(f == y)] <- FALSE
     }
 
     if (is.null(y)) {
-
         idx.trim <- which(wr != 0)
         wl <- wl[idx.trim]
         wr <- wr[idx.trim]
@@ -307,7 +303,7 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
             ## The following 'complicated' operation is because the precision limit of R or CPU!
             ## This may lead to wrong results! We suggest an alternative function km.da.
             ## In fact, y should be within [min(f), max(f)], but R does not give this fact in some case!
-            #k.tmp <- if(sum(round(f,15) >= round(y,15)) != 0) which.max(round(f,15) >= round(y,15)) else n
+            # k.tmp <- if(sum(round(f,15) >= round(y,15)) != 0) which.max(round(f,15) >= round(y,15)) else n
             #            k.tmp <- which.max(round(f,15) > round(y,15) - 2^-50)
             #            k.new <- if(k.tmp > 1) k.tmp - 1 else 1
             k.new <- length(which(f <= y))
@@ -327,7 +323,7 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
 
                 k <- k.new
                 k.hist <- c(k.hist, k)
-                #k.tmp <- if(sum(round(f,15) >= round(y,15)) != 0) which.max(round(f,15) >= round(y,15)) else n
+                # k.tmp <- if(sum(round(f,15) >= round(y,15)) != 0) which.max(round(f,15) >= round(y,15)) else n
                 #                k.tmp <- which.max(round(f,15) > round(y,15) - 2^-50)
                 #                k.new <- if(k.tmp > 1) k.tmp - 1 else 1
                 k.new <- length(which(f < y + 2^-50))
@@ -335,12 +331,12 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
             }
             #            cat("cnt:", cnt, "\n")
             #            cat("k.hist: [", k.hist, "]\n")
-            #cat("k: ", k, "\n")
+            # cat("k: ", k, "\n")
 
             if (maximum) {
-                wr.which[idx.trim[1:k]] = FALSE
+                wr.which[idx.trim[1:k]] <- FALSE
             } else {
-                if (k < n) wr.which[idx.trim[(k + 1):n]] = FALSE
+                if (k < n) wr.which[idx.trim[(k + 1):n]] <- FALSE
             }
         }
     }
@@ -388,7 +384,6 @@ ekm <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
 #' @export
 
 km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) {
-
     if (sum(wl > wr)) {
         stop("the lower bound should be no larger than upper bound")
     } else if (sum(wl < 0) || sum(wr < 0)) {
@@ -399,7 +394,7 @@ km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) 
     wr.which <- rep(TRUE, length(wr))
     k <- NULL
 
-    s1 = sum(wl)
+    s1 <- sum(wl)
     if (identical(wl, wr)) {
         if (s1 != 0) {
             y <- wl %*% f / s1
@@ -412,11 +407,10 @@ km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) 
         } else {
             y <- min(f[wr != 0])
         }
-        wr.which[-which(f == y)] = FALSE
+        wr.which[-which(f == y)] <- FALSE
     }
 
     if (is.null(y)) {
-
         idx.trim <- which(wr != 0)
         wl <- wl[idx.trim]
         wr <- wr[idx.trim]
@@ -451,10 +445,10 @@ km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) 
             negative.cusum <- c(cumsum(negative)[(n - 1):1], 0)
 
             derivatives <- positive.cusum - negative.cusum
-            #k <- which.max(derivatives>=0)-1
-            #k <- sum(derivatives<0)
+            # k <- which.max(derivatives>=0)-1
+            # k <- sum(derivatives<0)
             k <- length(which(derivatives < 0))
-            if (k == 0) k = 1
+            if (k == 0) k <- 1
 
             if (maximum) {
                 w <- c(wl[1:k], wr[(k + 1):n])
@@ -466,12 +460,12 @@ km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) 
             b <- sum(w)
             y <- as.numeric(a / b)
 
-            #cat("k: ", k, "\n")
+            # cat("k: ", k, "\n")
 
             if (maximum) {
-                wr.which[idx.trim[1:k]] = FALSE
+                wr.which[idx.trim[1:k]] <- FALSE
             } else {
-                if (k < n) wr.which[idx.trim[(k + 1):n]] = FALSE
+                if (k < n) wr.which[idx.trim[(k + 1):n]] <- FALSE
             }
         }
     }
@@ -488,4 +482,3 @@ km.da <- function(wl, wr, f, maximum = F, w.which = F, sorted = F, k.which = F) 
         }
     }
 }
-

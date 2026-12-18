@@ -1,0 +1,260 @@
+---
+title: "How accurate are the forecasts?"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{09. How accurate are the forecasts?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Imagine planning next month's airline capacity. A simple forecast is to
+expect as many passengers as in the same month last year. Would a fuzzy
+model reduce the average error? Would it improve every month's forecast?
+
+We will answer those questions with `fuzzyr.accuracy()`. It takes three
+aligned vectors of numbers, so the same comparison works with predictions
+from other models. All the data and code you need are here.
+
+## Make one forecast at a time
+
+R's `AirPassengers` series gives monthly international airline passenger
+totals in **thousands**, from January 1949 to December 1960. For each
+month we can use two observations already available at forecast time.
+Last month tells us the recent level. The same month last year gives
+us a seasonal benchmark. Start at month 13 so that both inputs exist.
+
+```{r monthly-data}
+library(FuzzyR)
+
+passengers <- as.numeric(AirPassengers)
+i <- 13:length(passengers)
+monthly <- cbind(last_month = passengers[i - 1],
+                 last_year  = passengers[i - 12],
+                 actual     = passengers[i])
+test_rows <- tail(seq_len(nrow(monthly)), 12)
+train <- monthly[-test_rows, ]
+test <- monthly[test_rows, ]
+rownames(test) <- month.abb
+head(test, 3)
+```
+
+For January 1960 we know the totals for December 1959 (405) and
+January 1959 (360). Once January 1960 ends, its actual total of 417
+becomes the first input for February. This gives twelve **one-month-ahead**
+forecasts. A planner making all twelve forecasts in December 1959
+would need a different design.
+
+Fit an adaptive neuro-fuzzy inference system (ANFIS) once, using data
+through December 1959. Each input has two fuzzy labels, giving four
+rules. Each rule fits a linear equation and the model combines their
+predictions according to how strongly the rules fire. We fix the model
+settings before looking at forecast errors.
+
+```{r forecast}
+inputs <- c("last_month", "last_year")
+spec <- fis.builder(
+  x.range = t(apply(train[, inputs], 2, range)),
+  input.num = 2, input.mf.num = c(2, 2),
+  input.mf.type = "T1", rule.which = 1:4
+)
+model <- anfis.optimise(
+  anfis.builder(spec), data.trn = train, epoch.total = 5,
+  stepsize = 0.01, method = c("gradient", "lse")
+)
+forecast <- as.numeric(anfis.eval(model, test[, inputs]))
+actual <- test[, "actual"]
+seasonal <- test[, "last_year"]
+round(cbind(actual, forecast, seasonal), 1)
+```
+
+The five numbers printed during fitting describe training errors.
+Only the twelve forecasts in the table enter the test scores below.
+
+## How large are the mistakes?
+
+Start with **mean absolute error** (MAE) if each extra passenger missed
+matters equally. For each month, take the distance between the forecast
+and the observation. Average those distances so that overestimates and
+underestimates cannot cancel out.
+
+In `fuzzyr.accuracy()`, `f` is the forecast, `y` is the observation and
+`f.ref` is the benchmark forecast for the **same** observation. The
+default benchmark is zero. Supply your own explicitly. We also compute
+the average absolute error of the seasonal forecast on the training
+months for use as a scale.
+
+```{r score}
+scale_mase <- mean(abs(train[, "actual"] - train[, "last_year"]))
+stopifnot(length(forecast) == length(actual),
+          length(seasonal) == length(actual),
+          all(is.finite(c(forecast, actual, seasonal))),
+          is.finite(scale_mase), scale_mase > 0)
+
+scores <- fuzzyr.accuracy(f = forecast, y = actual, f.ref = seasonal,
+                          scale.mase = scale_mase)
+reference <- fuzzyr.accuracy(f = seasonal, y = actual, f.ref = seasonal,
+                             scale.mase = scale_mase)
+round(rbind(ANFIS = scores, Seasonal = reference), 3)
+```
+
+The model misses by about **17,700 passengers** on average, compared
+with about **47,800** for the seasonal forecast. If unusually large
+misses are especially costly, look at **root mean squared error**
+(RMSE). Squaring gives the largest errors more influence. Taking the
+square root puts the result back in thousands of passengers.
+
+**Mean absolute scaled error** (MASE) divides the model's MAE by the
+training scale. Here that scale is 30.45 thousand passengers. A MASE
+of 0.58 means the model's test MAE is about 58% of the seasonal
+benchmark's **training** MAE. The benchmark's own test MASE exceeds
+one because its errors grew in 1960.
+
+```{r check-scores}
+error <- abs(actual - forecast)
+ref_error <- abs(actual - seasonal)
+by_hand <- c(MAE = mean(error), RMSE = sqrt(mean(error^2)),
+             MASE = mean(error) / scale_mase)
+stopifnot(isTRUE(all.equal(by_hand, scores[names(by_hand)])))
+round(by_hand, 3)
+```
+
+An absolute error hides the direction of the miss. If too few seats
+are especially costly, also check how often demand exceeded the forecast.
+Here that happens in seven of the twelve months.
+
+```{r shortfall}
+month.abb[actual > forecast]
+```
+
+## When would the benchmark have won?
+
+```{r monthly-errors, fig.width=6.4, fig.height=4, fig.align="center", fig.cap="Each line connects two errors for the same month. The lower symbol marks the better forecast. March is the only month when the seasonal forecast wins."}
+m <- seq_along(actual)
+plot(m, error, type = "n", ylim = c(0, 85), xaxt = "n", las = 1,
+     xlab = "Month in 1960", ylab = "Absolute error (thousands)")
+axis(1, at = m, labels = month.abb, cex.axis = 0.8)
+segments(m, error, m, ref_error, col = "grey70", lwd = 2)
+points(m, error, pch = 16, col = "#14627A", cex = 1.2)
+points(m, ref_error, pch = 17, col = "#B34715", cex = 1.2)
+legend("topleft", c("ANFIS", "Seasonal"), pch = c(16, 17),
+       col = c("#14627A", "#B34715"), horiz = TRUE, bty = "n")
+```
+
+In March the model predicts about 445 thousand passengers and the
+seasonal forecast gives 406 thousand. The actual total is 419 thousand.
+The seasonal forecast misses by 13 thousand, about half the model's
+error. That month deserves attention even though the model has a lower
+MAE over the year.
+
+## How much of each month's error belongs to the model?
+
+For a comparison that gives every month a bounded contribution, divide
+the model's absolute error by the **sum** of both absolute errors.
+In March this gives about `26.43 / (26.43 + 13) = 0.67`. A share below
+0.5 favours the model. A share above 0.5 favours the benchmark. If both
+forecasts are exact, the function counts the tie as 0.5.
+
+The **unscaled mean bounded relative absolute error** (UMBRAE) averages
+these shares and divides the result by its complement. The output name
+in R is `"uMbRAE"`. Use that spelling when extracting it.
+
+```{r bounded-error}
+total_error <- error + ref_error
+share <- ifelse(total_error == 0, 0.5, error / total_error)
+average_share <- mean(share)
+umbrae <- average_share / (1 - average_share)
+stopifnot(isTRUE(all.equal(umbrae, scores[["uMbRAE"]])))
+round(c(mean_share = average_share, UMBRAE = umbrae,
+        ratio_of_MAEs = mean(error) / mean(ref_error)), 3)
+```
+
+With a mean share of about 0.285, UMBRAE is **0.399**.
+Values below one favour the model and values above one favour the
+benchmark. A score of one signals a tie on this measure. The ratio of
+the two MAEs is about 0.370. It answers a different question about
+the total absolute error across all months. For the original definition,
+see [Chen, Twycross and Garibaldi (2017)](https://doi.org/10.1371/journal.pone.0174202).
+
+## What happens when a denominator is zero?
+
+Suppose a route has no passengers this month. The benchmark correctly
+predicts zero. Compare a forecast of one thousand with an exact forecast.
+
+```{r zeros}
+miss <- fuzzyr.accuracy(f = 1, y = 0, f.ref = 0)
+tie <- fuzzyr.accuracy(f = 0, y = 0, f.ref = 0)
+rbind(miss, tie)
+```
+
+- **MAPE** averages absolute errors as percentages of the observations.
+  In the first row it is infinite. **sMAPE** divides by the average of
+  the two absolute values, giving 200% for the miss. In the second row
+  both percentage formulas give `0 / 0`. The function omits such terms
+  from those averages, leaving `NaN` when no terms remain.
+- **MRAE** and **GMRAE** take the arithmetic and geometric means of
+  `error / ref_error`. A perfect benchmark can make a ratio infinite.
+  An exact model forecast against an imperfect benchmark gives a zero
+  ratio, which can make the geometric mean zero even with other misses.
+- **UMBRAE** gives one for the exact tie. It is infinite in the first
+  row because every bounded share in that example equals one.
+  **MASE** is `NA` in both rows because we left out `scale.mase`.
+  A constant training series can also give a zero scale. In that case,
+  report MAE or RMSE in the original units.
+
+Keep genuine zeros. For missing or non-finite values, investigate the
+cause and agree on one set of valid rows for all methods before scoring.
+Some averages drop missing values, while UMBRAE can return `NA`. Report
+how many forecasts could be scored, especially when a model failed to
+produce a prediction.
+
+## Choose a measure for your question
+
+| What matters for the next decision? | Start with | Check first |
+|:---|:---|:---|
+| How many passengers do we miss by on average? | MAE | Report the units. |
+| Should a few large misses carry more weight? | RMSE | Inspect the largest errors. |
+| How does the error compare with a typical seasonal change? | MASE | Use a positive scale from training data. |
+| How large is a miss in percentage terms? | MAPE or sMAPE | Inspect zero and near-zero denominators. |
+| How large is the error relative to a benchmark each month? | MRAE or GMRAE | Check for exact forecasts by either method. |
+| Can we limit each month's contribution to a relative comparison? | UMBRAE | State the benchmark and examine ties. |
+
+For a short report, give the forecast horizon, units and benchmark first.
+For example, for these twelve one-month-ahead forecasts, the model's
+MAE was 17.69 thousand passengers, against 47.83 thousand for the seasonal
+benchmark. It had the smaller absolute error in eleven months.
+
+## Try a different benchmark
+
+**Exercise.** Suppose the planner used the previous month's total for
+every forecast. Keep the fitted model, test months and training scale
+fixed. Which of MAE, MASE and UMBRAE will change? Does the new benchmark
+beat the seasonal one on both MAE and RMSE?
+
+```{r change-benchmark}
+previous <- test[, "last_month"]
+new_scores <- fuzzyr.accuracy(forecast, actual, previous, scale_mase)
+columns <- c("MAE", "MASE", "uMbRAE")
+round(rbind(vs_seasonal = scores, vs_previous = new_scores)[, columns], 3)
+
+previous_scores <- fuzzyr.accuracy(previous, actual, seasonal, scale_mase)
+round(rbind(Seasonal = reference, Previous = previous_scores)[,
+      c("MAE", "RMSE")], 2)
+```
+
+**Answer.** Of those three model scores, only UMBRAE changes, rising
+to about 0.513. The model still wins on this measure. Among the two
+benchmarks, using last month gives the lower MAE (45.25 versus 47.83)
+but the higher RMSE (53.15 versus 50.71). Decide how heavily to penalise
+large misses before choosing a forecast. For a longer study, repeat
+the comparison across several years to see whether the result holds.
+
+---
+
+**Learning guide 09 of 10**
+
+[Previous · Train an ANFIS model](learning-from-data.html)
+
+[Next · Compare type-1 and interval type-2 ANFIS](comparing-anfis.html)

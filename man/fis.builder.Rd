@@ -21,9 +21,10 @@ fis.builder(
 
 \item{input.num}{the number of inputs}
 
-\item{input.mf.num}{a list of the number of membership functions for all inputs}
+\item{input.mf.num}{A vector giving the number of membership functions for each input.}
 
-\item{input.mf.type}{designed for different membershp function types, however, currently, 'T1' for gbellmf, else 'it2gbellmf'}
+\item{input.mf.type}{Use \code{"T1"} for type-1 generalised bells
+or \code{"IT2"} for interval type-2 generalised bells.}
 
 \item{rule.num}{the number of rules}
 

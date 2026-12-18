@@ -7,7 +7,9 @@
 evalfis(input_stack, fis, time = 1, point_n = 101, draw = FALSE)
 }
 \arguments{
-\item{input_stack}{A matrix representing the input stack, number of inputs (columns) by number of outputs (rows).}
+\item{input_stack}{A numeric matrix with one case per row and one column
+per input in the order the variables were added. Column names do not
+reorder the inputs. A vector can be used for one case.}
 
 \item{fis}{A fis must be provided.}
 
@@ -18,13 +20,14 @@ evalfis(input_stack, fis, time = 1, point_n = 101, draw = FALSE)
 \item{draw}{whether to draw, TRUE or FALSE}
 }
 \value{
-Returns a matrix of evaluated values.
+A matrix with one row per case and one column per output.
+  A Mamdani system returns \code{NaN} for cases where no rule fires.
 }
 \description{
 Returns an evaluated crisp value for a given fis structure.
 }
 \examples{
-Input_data <- matrix((1:2),1,2)
+Input_data <- matrix((1:2), 1, 2)
 fis <- tipper()
 evalfis(Input_data, fis)
 }

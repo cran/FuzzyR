@@ -1,0 +1,229 @@
+---
+title: "Designing membership functions"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{02. Designing membership functions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.8, fig.align = "center")
+```
+
+Should a service score of 4 out of 10 count as *good*? The restaurant
+in `tipper()` gives it a membership grade of about 0.80. Suppose the
+diners agree that **every score from 4 to 6** should count as a full
+match. How would you change the model, and what would happen to the tip?
+
+Run the examples in order. You will try three shapes, find a gap between
+labels and test a revised set of membership functions with the original
+rules.
+
+## Give a score a grade
+
+A **membership function** maps each score to a grade between 0 (no match)
+and 1 (full match). A grade of 0.80 describes how well the score fits the
+label. It says nothing about the percentage of diners who chose that score.
+
+Use `genmf()` to create a function and `evalmf()` to evaluate it at one
+or more scores. The helper below puts the grades into a numeric vector
+for plotting and comparison.
+
+```{r original}
+library(FuzzyR)
+
+grade <- function(x, mf) as.numeric(evalmf(x, mf))
+restaurant <- tipper()
+label <- restaurant$input[[1]]$mf[[2]]
+label$name
+label$params
+original <- genmf(label$type, label$params)
+round(grade(4, original), 2)
+```
+
+The first input is service. Its second label, *good*, uses a Gaussian
+curve (`gaussmf`). The parameters are width 1.5, centre 5 and height 1.
+Increasing the width gives scores away from the centre a higher grade.
+The peak stays at 5.
+
+## Choose a shape
+
+Try two alternatives. The triangle rises from zero at 2 to a peak at 5,
+then falls to zero at 8. The trapezoid has the same outer limits and
+a flat top from 4 to 6.
+
+```{r shapes}
+triangle <- genmf("trimf", c(2, 5, 8))
+middle <- c(2, 4, 6, 8)
+good <- genmf("trapmf", middle)
+
+scores <- 2:5
+comparison <- cbind(score = scores, Gaussian = grade(scores, original),
+                    triangle = grade(scores, triangle),
+                    trapezoid = grade(scores, good))
+round(comparison, 3)
+```
+
+```{r shape-plot, fig.cap="All three curves peak at 5. Only the trapezoid gives full membership across the requested interval."}
+x <- seq(0, 10, by = 0.05)
+curves <- cbind(grade(x, original), grade(x, triangle), grade(x, good))
+colours <- c("#14627A", "#B34715", "#64449B")
+matplot(x, curves, type = "l", lty = c(1, 2, 4), col = colours, lwd = 2,
+        xlab = "Service score", ylab = "Membership in good", las = 1)
+legend("topright", c("Gaussian", "Triangle", "Trapezoid"),
+       lty = c(1, 2, 4), col = colours, lwd = 2, bty = "n", cex = 0.85)
+```
+
+The Gaussian tapers smoothly beyond 2 and 8. The other two curves
+exclude those scores completely. Choose a shape by deciding which
+scores deserve a full match, a partial match or no match.
+
+**Exercise.** Could you meet the diners' request just by widening
+the Gaussian to 2.5? Compare scores 4 and 5 before reading the answer.
+
+```{r width}
+wider <- genmf("gaussmf", c(2.5, 5))
+round(grade(c(4, 5), wider), 3)
+stopifnot(grade(4, original) < grade(4, wider), grade(4, wider) < 1,
+          all(grade(4:6, good) == 1))
+```
+
+**Answer.** The grade at 4 rises to about 0.923. Only 5 reaches 1.
+We will use the trapezoid for *good*. A successful `stopifnot()`
+check prints nothing.
+
+## See what height changes
+
+Suppose a label should reach at most 0.8. Two ways to lower the peak
+can produce different grades on the slopes. Start from the same
+triangle. Giving a trapezoid two identical middle points at 5 makes
+its top a single point before we limit the height.
+
+```{r height}
+scaled <- genmf("trimf", c(2, 5, 8, 0.8))
+capped <- genmf("trapmf", c(2, 5, 5, 8, 0.8))
+probe <- c(3.5, 5)
+round(cbind(score = probe, original = grade(probe, triangle),
+            scaled = grade(probe, scaled), capped = grade(probe, capped)), 2)
+stopifnot(max(abs(grade(x, scaled) - 0.8 * grade(x, triangle))) < 1e-6,
+          max(abs(grade(x, capped) - pmin(0.8, grade(x, triangle)))) < 1e-6)
+```
+
+The optional height in `trimf` **scales** every grade, so 0.5 becomes
+0.4. In `trapmf` it **caps** the grade, so 0.5 stays at 0.5. Both
+reach 0.8 at the centre. Check a point on a slope as well as the peak
+when choosing between these behaviours.
+
+## Find and repair a gap
+
+The other two service labels are *poor* and *excellent*. Give each a
+**shoulder** so that the lowest and highest scores still match a label
+fully. Repeating the lower limit creates a left shoulder. Repeating the
+upper limit creates a right shoulder.
+
+```{r shoulders}
+left <- c(0, 0, 2, 4)
+poor <- genmf("trapmf", left)
+late <- genmf("trapmf", c(8, 9, 10, 10))
+```
+
+**Exercise.** The *good* curve ends at 8 and the proposed *excellent*
+curve begins at 8. Does every score from 0 to 10 match at least one
+label with a positive grade?
+
+Use the **union** of the three labels to check. `fuzzy.tconorm(max, ...)`
+creates a function that returns the largest of their grades at each score.
+
+```{r gap}
+first_try <- fuzzy.tconorm(max, poor, good, late)
+gaps <- x[grade(x, first_try) == 0]
+gaps
+stopifnot(length(gaps) == 1, gaps == 8)
+```
+
+**Answer.** At exactly 8, all three grades are zero. Move the start
+of *excellent* to 6 and let it reach full membership at 8. Now the
+two labels overlap. Their **intersection** under the minimum operator
+is the smaller of their two grades at each score.
+
+```{r overlap, fig.cap="The shaded intersection peaks at score 7, where both grades equal 0.5."}
+right <- c(6, 8, 10, 10)
+excellent <- genmf("trapmf", right)
+both <- fuzzy.tnorm(min, good, excellent)
+
+plot(x, grade(x, good), type = "n", xlim = c(4, 10), ylim = c(0, 1.1),
+     xlab = "Service score", ylab = "Membership", las = 1)
+polygon(x, grade(x, both), col = "#ACD9E3", border = NA)
+lines(x, grade(x, good), col = colours[3], lwd = 2)
+lines(x, grade(x, excellent), col = colours[1], lwd = 2, lty = 2)
+text(c(5, 9), 0.88, c("good", "excellent"))
+points(7, grade(7, both), pch = 19)
+```
+
+The choice of operator matters. At 7 the minimum of the two grades
+is 0.5, while their product is 0.25. These calculations compare labels
+on one scale. The restaurant's rules have not changed.
+
+```{r operators}
+product <- fuzzy.tnorm(prod, good, excellent)
+coverage <- fuzzy.tconorm(max, poor, good, excellent)
+stopifnot(grade(7, both) == 0.5, grade(7, product) == 0.25,
+          grade(0, poor) == 1, grade(10, excellent) == 1,
+          min(grade(x, coverage)) == 0.5)
+```
+
+On this grid, every score now matches at least one label to degree
+0.5 or more.
+
+```{r coverage, echo=FALSE, fig.cap="The strongest match used to fall to zero at 8. Moving the shoulder closes the gap."}
+plot(x, grade(x, first_try), type = "l", col = colours[2], lty = 2,
+     lwd = 2, xlab = "Service score", ylab = "Highest grade", las = 1)
+lines(x, grade(x, coverage), col = colours[1], lwd = 2)
+points(8, 0, pch = 19, col = colours[2])
+legend("bottomleft", c("First try", "Revised"), lty = c(2, 1),
+       col = colours[c(2, 1)], lwd = 2, bty = "n")
+```
+
+A grid can miss narrow gaps, so include all breakpoints.
+In a system with several inputs, also check that the rules cover the
+combinations you expect to see.
+
+## Test the revised labels in the restaurant
+
+Work on a copy of the model. Keep the labels in their original order
+because the rules refer to them by index. Replace only the service
+curves and hold the food score at 5.
+
+```{r compare}
+showrule(restaurant)
+revised <- restaurant
+parameters <- list(left, middle, right)
+for (i in seq_along(parameters)) {
+  revised$input[[1]]$mf[[i]]$type <- "trapmf"
+  revised$input[[1]]$mf[[i]]$params <- parameters[[i]]
+}
+
+meals <- cbind(service = c(2, 3, 5, 7, 8), food = 5)
+before <- as.numeric(evalfis(meals, restaurant))
+after <- as.numeric(evalfis(meals, revised))
+round(cbind(meals, before, after), 2)
+stopifnot(identical(restaurant$rule, revised$rule),
+          max(abs(after - c(5, 10, 15, 20, 25))) < 0.01)
+```
+
+At 7, *good* and *excellent* now support the average and generous
+tips equally. The suggestion rises from about 17.78% to 20%. At 5
+the suggestion stays at 15%. This is why it helps to test scores
+near the crossover as well as at the centre of a label.
+
+---
+
+**Learning guide 02 of 10**
+
+[Previous · Build a fan controller](getting-started.html)
+
+[Next · Trace a Mamdani prediction](rule-inference.html)

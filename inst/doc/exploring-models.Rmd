@@ -1,0 +1,146 @@
+---
+title: "Inspect, change and save a fuzzy system"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{04. Inspect, change and save a fuzzy system}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.8, fig.align = "center")
+```
+
+A diner rates the service 5 and the food 7. The restaurant recommends a
+15% tip. Another restaurant starts calling food *delicious* a point earlier.
+Which diners will see a change? We will inspect the original system, change
+one label in a copy and check that we can reproduce the results after saving it.
+
+## Read a model you did not build
+
+```{r inspect}
+library(FuzzyR)
+original <- tipper()
+showrule(original)
+vapply(original$input, function(v) v$name, character(1))
+sapply(original$input, function(v) v$range)
+```
+
+The input order is service, then food. Both scores range from 0 to 10.
+The third rule accepts excellent service **or** delicious food. This
+matters for the proposed edit. A diner who already rates the service 10
+can activate the third rule fully, whatever the food score.
+
+Use `showfis(original)` for a complete listing. To focus on food, plot the
+second input and inspect its second label. The double brackets select one
+element from a list. The dollar sign selects a named field inside it.
+
+```{r food, fig.cap="The original delicious label starts to rise at 7 and reaches full membership at 9."}
+plotmf(original, "input", 2, xlab = "Food score", ylab = "Membership")
+label <- original$input[[2]]$mf[[2]]
+label$name
+label$params
+```
+
+## Look at both inputs together
+
+```{r surface, fig.height=5.1, fig.cap="Each point on the surface represents one pair of scores. Height gives the suggested tip as a percentage of the bill."}
+saved <- par(mar = c(2, 2, 1, 2), cex.axis = 0.77, cex.lab = 0.94)
+gensurf(original)
+par(saved)
+```
+
+`gensurf()` samples a grid of 15 by 15 points for this two-input,
+one-output system. Follow the middle of the service axis across the food
+scores. There is a relatively flat region where neither food label has
+positive membership. For a precise comparison we need specified scores.
+
+## Move the threshold and check the effect
+
+Keep the peak height at 1 and move the rising edge from 7–9 to 6–8.
+The two 10s leave the right shoulder at the top of the scale.
+
+```{r edit}
+revised <- original
+revised$input[[2]]$mf[[2]]$params <- c(6, 8, 10, 10, 1)
+cases <- cbind(service = 5, food = 5:10)
+tips <- function(model, x) as.numeric(evalfis(x, model))
+before <- tips(original, cases)
+after <- tips(revised, cases)
+round(cbind(cases, before, after, change = after - before), 2)
+stopifnot(identical(which(abs(after - before) > 0.001), 3:4))
+```
+
+With food at 7 the new label has grade 0.5 and the tip rises from
+15% to about 19.22%. At 9 both versions already give full membership.
+The edit affects only part of the input space.
+
+**Exercise.** The restaurant wants to know whether the increase at food
+score 7 applies equally to every service score. Predict what happens at
+service 10, then check the entire slice.
+
+```{r slice, fig.cap="Where excellent service already activates the generous rule strongly, changing the food label has little effect."}
+slice <- cbind(service = seq(0, 10, by = 0.25), food = 7)
+difference <- tips(revised, slice) - tips(original, slice)
+plot(slice[, 1], difference, type = "l", col = "#14627A", lwd = 2,
+     xlab = "Service score", ylab = "Change in tip (percentage points)",
+     las = 1)
+points(c(5, 10), difference[c(21, 41)], pch = 19, col = "#B34715")
+stopifnot(abs(difference[41]) < 0.0001, difference[21] > 4)
+```
+
+**Answer.** At service 10 the change is zero. Maximum OR takes the larger
+grade, and excellent service already scores 1. Recheck the rules as well
+as the membership curves when an edit seems to have no effect.
+
+## Explore the same cases in the GUI
+
+In an interactive R console, run the next line on its own. It opens a
+Shiny application. The numerical examples above also work without a browser.
+
+```{r app, eval=FALSE}
+showGUI(revised, advancedGUI = TRUE)
+```
+
+1. Choose *food* under **Select input / output variable**. Check that
+   *delicious* starts rising at 6 on the **Membership Function** tab.
+2. Select **evalfis()** under **Evaluate FIS** and set service to 5 and
+   food to 7. Read the **Rules** and inspect rule 3 in **Plot rules (single)**.
+3. Open **Defuzzifier** and compare the result with the table above.
+   Move service to 10 and inspect the third rule again. Choose **Exit**
+   to return to R.
+
+For a simpler view with membership functions, rules and the defuzzifier,
+use `showGUI(revised)`. The built-in `tipperGUI()` and `tipperGUI2()`
+provide additional interactive demonstrations.
+
+## Save the model and verify its predictions
+
+**Only read trusted files.** `readfis()` evaluates R expressions stored
+in a file. The example reads a file that you have just written.
+
+```{r roundtrip}
+path <- tempfile(fileext = ".fis")
+writefis(revised, path)
+restored <- readfis(path)
+reloaded <- tips(restored, cases)
+max(abs(reloaded - after))
+stopifnot(max(abs(reloaded - after)) < 0.0001)
+unlink(path)
+```
+
+The example removes its own temporary file. For a permanent copy, choose
+a new filename and omit `unlink()`. Keep the input units, a few boundary
+cases and their expected outputs with the model. Re-run those checks after
+editing or transferring it. The six rows here check this particular edit.
+
+---
+
+**Learning guide 04 of 10**
+
+[Previous · Trace a Mamdani prediction](rule-inference.html)
+
+[Next · Separate uncertain readings from uncertain labels](modelling-uncertainty.html)

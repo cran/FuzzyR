@@ -1,0 +1,270 @@
+---
+title: "Comparing type-1 and interval type-2 ANFIS"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{10. Comparing type-1 and interval type-2 ANFIS}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.8, fig.align = "center")
+```
+
+Does allowing a range of membership grades help us predict petal length?
+Fit two adaptive neuro-fuzzy inference systems (ANFIS) to the same flowers.
+Choose one on validation data, inspect what it learned and report how
+often each model gave the closer prediction on held-out flowers.
+
+In a **type-1** (T1) model, a petal width has one grade of membership
+in the label *narrow*. An **interval type-2** (IT2) model allows a lower
+and an upper grade. Both models here return **one predicted length** per
+flower. The range of grades describes a label. It is not a prediction
+interval for petal length.
+
+## Set the comparison before fitting
+
+Use **root mean squared error** (RMSE) to decide which fit to keep for
+each model and which model to select. RMSE gives larger misses extra
+weight. Also report **mean absolute error** (MAE) to show
+the average distance from a measurement. Both are in centimetres.
+
+This lab reuses the `iris` regression task and split from *Learning from
+data with ANFIS*. You can run it on its own. The test results are a
+teaching example on previously studied data. For an independent check
+after exploring these results, you would need new observations.
+
+```{r split}
+library(FuzzyR)
+
+inputs <- c("Sepal.Length", "Petal.Width")
+target <- "Petal.Length"
+flowers <- as.matrix(iris[, c(inputs, target)])
+validation_rows <- seq(4, nrow(flowers), by = 5)
+test_rows <- seq(5, nrow(flowers), by = 5)
+train <- flowers[-c(validation_rows, test_rows), ]
+validation <- flowers[validation_rows, ]
+test <- flowers[test_rows, ]
+
+stopifnot(nrow(train) == 90, nrow(validation) == 30, nrow(test) == 30,
+          !any(validation_rows %in% test_rows))
+bounds <- t(apply(train[, inputs], 2, range))
+bounds
+```
+
+The last column of each data matrix contains the target. Only the 90
+training rows determine the input ranges and parameter updates.
+
+## Give the models comparable starting points
+
+Each input has two bell-shaped labels, one centred at each end of its
+training range. The two inputs give four label pairs, hence four rules.
+Each rule predicts length with a linear equation.
+
+The default starting widths in `fis.builder()` differ between T1 and
+IT2. Set them explicitly for this comparison. The T1 width is half the
+training range. For IT2, start the lower and upper bells 10% narrower
+and 10% wider than that. The 10% is a design choice for this exercise.
+
+For example, petal widths run from 0.1 to 2.5 cm in training. The T1
+width parameter is 1.2 cm. IT2 starts at 1.08 and 1.32 cm. In each
+parameter matrix the rows describe the two labels. The width or
+widths come first, followed by a shape parameter of 1 and the centre.
+
+```{r build}
+initialise <- function(type) {
+  parameters <- lapply(seq_len(nrow(bounds)), function(i) {
+    centres <- bounds[i, ]
+    width <- diff(centres) / 2
+    if (type == "T1") {
+      cbind(width, 1, centres)
+    } else {
+      cbind(0.9 * width, 1.1 * width, 1, centres)
+    }
+  })
+  spec <- fis.builder(
+    x.range = bounds, input.num = 2, input.mf.num = c(2, 2),
+    input.mf.type = type, rule.which = 1:4, params.ante = parameters,
+    defuzzMethod = "KM"
+  )
+  anfis.builder(spec)
+}
+
+initial <- list(T1 = initialise("T1"), IT2 = initialise("IT2"))
+stopifnot(identical(initial$T1$rule, initial$IT2$rule))
+```
+
+The inputs are single measurements in both models. In IT2, the lower
+and upper grades lead to ranges of rule firing strengths. The
+Karnik-Mendel (KM) method finds the endpoints of the resulting range
+of weighted predictions. The model averages those endpoints.
+
+## Fit both models and make the choice
+
+Give each model five passes over the same rows, with the same initial
+step size. Gradient updates adjust the input labels. Least squares
+fits the coefficients of each rule's equation. The printed sequences,
+first T1 and then IT2, record improvements in validation RMSE. A pass
+without improvement adds no entry.
+
+```{r training}
+fit_one <- function(model) {
+  anfis.optimise(
+    model, data.trn = train, data.chk = validation, opt.by = "err.chk",
+    epoch.total = 5, stepsize = 0.01, method = c("gradient", "lse")
+  )
+}
+models <- lapply(initial, fit_one)
+```
+
+With `opt.by = "err.chk"`, each returned model is the fit with the
+lowest validation RMSE seen during its own training. Now evaluate those
+two fits side by side. The prediction function passes only the inputs
+to `anfis.eval()`. Each column of its result belongs to one model.
+
+```{r selection}
+predict_both <- function(data) {
+  x <- data[, inputs, drop = FALSE]
+  sapply(models, function(model) as.numeric(anfis.eval(model, x)))
+}
+
+score <- function(predictions, observed) {
+  stopifnot(nrow(predictions) == length(observed),
+            all(is.finite(predictions)), all(is.finite(observed)))
+  t(apply(predictions, 2, function(f) {
+    fuzzyr.accuracy(f, observed)[c("RMSE", "MAE")]
+  }))
+}
+
+validation_scores <- score(predict_both(validation), validation[, target])
+round(validation_scores, 3)
+selected <- names(which.min(validation_scores[, "RMSE"]))
+selected
+```
+
+IT2 has the lower validation RMSE, about 0.311 cm compared with 0.339 cm
+for T1. Keep this choice fixed. We can check that the scores calculated
+from the returned fits agree with the best scores recorded during training.
+
+```{r check-selection}
+best <- sapply(models, function(model) min(model$RMSE_MIN_ROUTE))
+stopifnot(max(abs(best - validation_scores[, "RMSE"])) < 1e-6)
+```
+
+## Inspect a learned label
+
+The conditions in the *if* part of a rule are called **antecedents**.
+Run `anfis.plotmf(models$IT2, "input", 2)` to see both labels for the
+second input, petal width. Focus on the third label in the network,
+A3, which represents narrow petals.
+
+**Exercise.** At a width of 1.3 cm, did training move the two edges of
+A3 in the same direction? Look at the label before and after fitting.
+To see just this part of the calculation, use the input layer
+(`anfis.LI.eval`, letter I) and the membership layer
+(`anfis.L1.eval`, number 1). The third item of the latter contains
+the two grades for A3.
+
+```{r inspect}
+widths <- seq(0.1, 2.5, by = 0.01)
+probe <- cbind(Sepal.Length = 6, Petal.Width = widths)
+narrow <- function(model) {
+  readings <- anfis.LI.eval(model, probe)
+  grades <- anfis.L1.eval(model, readings, probe)[[3]]
+  colnames(grades) <- c("Lower", "Upper")
+  stopifnot(all(grades >= 0 & grades <= 1),
+            all(grades[, "Lower"] <= grades[, "Upper"]))
+  grades
+}
+
+before <- narrow(initial$IT2)
+after <- narrow(models$IT2)
+```
+
+```{r fitted-labels, fig.cap="The shaded band shows the starting grades for narrow petals. Both fitted edges almost coincide with the original edges."}
+colours <- c("#14627A", "#B34715")
+plot(widths, before[, 1], type = "n", ylim = c(0, 1), las = 1,
+     xlab = "Petal width (cm)", ylab = "Membership in narrow")
+polygon(c(widths, rev(widths)), c(before[, 1], rev(before[, 2])),
+        col = "#ACD9E3", border = NA)
+matlines(widths, after, lty = 1:2, col = colours, lwd = 2)
+legend("topright", c("Fitted lower", "Fitted upper"), col = colours,
+       lty = 1:2, lwd = 2, bty = "n")
+```
+
+Read the grades at 1.3 cm directly from the two matrices.
+
+```{r compare-grades}
+i <- which.min(abs(widths - 1.3))
+round(rbind(before = before[i, ], after = after[i, ]), 4)
+```
+
+**Answer.** Both grades fall slightly, from about 0.448 and 0.548 to
+0.444 and 0.545. The movement is hard to see on a scale from 0 to 1,
+so plot the change in thousandths of a grade.
+
+```{r movement, fig.cap="Negative values show where the fitted grade falls below its starting value. The two dots mark a petal width of 1.3 cm."}
+change <- 1000 * (after - before)
+matplot(widths, change, type = "l", col = colours, lty = 1:2, lwd = 2,
+        xlab = "Petal width (cm)", ylab = "Change in grade (thousandths)",
+        ylim = range(0, change), las = 1)
+abline(h = 0, col = "grey60")
+points(rep(widths[i], 2), change[i, ], col = colours, pch = 19)
+legend("bottomright", colnames(change), col = colours, lty = 1:2,
+       lwd = 2, bty = "n")
+```
+
+The change in this label is small. The rule equations also changed
+during fitting, so the movement of one label alone cannot explain the
+difference between the two models' errors.
+
+## Report the held-out results
+
+Evaluate both fixed models once on the same 30 test flowers. The
+selection above still stands regardless of the ordering in this table.
+
+```{r report}
+predictions <- predict_both(test)
+observed <- test[, target]
+test_scores <- score(predictions, observed)
+round(test_scores, 3)
+
+errors <- abs(predictions - observed)
+stopifnot(max(abs(colMeans(errors) - test_scores[, "MAE"])) < 1e-6,
+          max(abs(sqrt(colMeans(errors^2)) - test_scores[, "RMSE"])) < 1e-6)
+```
+
+The test RMSE is about 0.320 cm for T1 and 0.310 cm for IT2, a difference
+of roughly 0.01 cm. MAE also favours IT2 on this split.
+
+**Exercise.** Does the lower MAE mean that IT2 was closer on every
+flower? Count the wins and examine the cases where the difference
+in absolute error was largest in each direction.
+
+```{r paired-errors}
+gain <- errors[, "T1"] - errors[, "IT2"]
+c(T1_closer = sum(gain < 0), IT2_closer = sum(gain > 0), ties = sum(gain == 0))
+cases <- c(which.min(gain), which.max(gain))
+round(cbind(iris_row = test_rows, observed, predictions, gain)[cases, ], 3)
+```
+
+**Answer.** IT2 is closer on 18 flowers and T1 on 12. At row 60 of
+`iris`, T1 misses by about 0.34 cm and IT2 by 0.48 cm. At row 15,
+IT2 misses by about 0.01 cm and T1 by 0.35 cm.
+
+The model with an extra width parameter per label made smaller errors
+on average in this exercise.
+The small gap on one split gives limited evidence about other flowers.
+For a new comparison, decide how to initialise the widths and which
+metric to use before fitting, then evaluate on fresh data.
+
+---
+
+**Learning guide 10 of 10**
+
+[Previous · Measure forecast accuracy](accuracy-measures.html)
+
+[Return to the first chapter · Build a fan controller](getting-started.html)

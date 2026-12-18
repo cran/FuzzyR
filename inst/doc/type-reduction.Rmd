@@ -1,0 +1,151 @@
+---
+title: "From interval grades to a crisp output"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{06. From interval grades to a crisp output}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.8, fig.align = "center")
+```
+
+Suppose three rules suggest tips of 5%, 15% and 25%. Each rule has a
+range of possible firing strengths. How small or large could their
+weighted average be? We can solve this example by hand, check all eight
+corners of the problem and then use the same method on a finer grid.
+
+## Start with one weight per rule
+
+```{r single}
+library(FuzzyR)
+tip <- c(5, 15, 25)
+lower <- c(0.1, 0.4, 0.2)
+upper <- c(0.3, 0.8, 0.6)
+cbind(tip, lower, upper)
+weighted.mean(tip, lower)
+weighted.mean(tip, upper)
+```
+
+Using all the lower grades gives 16.43%. Using all the upper grades
+gives 16.76%. Both are possible answers. Can we go lower by placing
+**more** weight on the smallest tip?
+
+## Find the two endpoints
+
+Each weight can vary independently within its interval. Increasing one
+weight pulls the average towards that rule's output. To minimise the
+average, increase weights for values below it and decrease weights for
+values above it. Reverse the choices to maximise the average.
+
+The point where these choices change is called a **switch point**.
+`km.da()` implements a direct approach to finding it for the
+Karnik–Mendel calculation. Supply lower grades, upper grades and
+associated values in matching order.
+
+```{r endpoints}
+left <- km.da(lower, upper, tip, k.which = TRUE)
+right <- km.da(lower, upper, tip, maximum = TRUE, k.which = TRUE)
+ends <- rbind(minimum = left, maximum = right)
+colnames(ends) <- c("centroid", "switch_after")
+round(ends, 3)
+```
+
+The minimum is **13.89%**. Only the 5% tip lies below it, so the
+switch comes after the first value. For the maximum of **19.55%**,
+the switch comes after the second. Ask which bounds were selected
+and check each weighted mean.
+
+```{r weights}
+choose_weights <- function(high) {
+  used <- km.da(lower, upper, tip, maximum = high, w.which = TRUE)
+  ifelse(used[, 2], upper, lower)
+}
+for_min <- choose_weights(FALSE)
+for_max <- choose_weights(TRUE)
+cbind(tip, for_min, for_max)
+stopifnot(abs(weighted.mean(tip, for_min) - left[1]) < 1e-8,
+          abs(weighted.mean(tip, for_max) - right[1]) < 1e-8)
+```
+
+```{r sticks, fig.cap="The grey segments show the allowed strengths. The left and right panels use different endpoints to move the average as far as possible."}
+old <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 0.4), mgp = c(2.4, 0.7, 0))
+for (side in c("Minimum", "Maximum")) {
+  chosen <- if (side == "Minimum") for_min else for_max
+  centre <- weighted.mean(tip, chosen)
+  plot(tip, chosen, type = "n", xlim = c(0, 30), ylim = c(0, 1),
+       xlab = "Tip (%)", ylab = "Weight", main = side, las = 1)
+  segments(tip, lower, tip, upper, lwd = 6, col = "grey80")
+  points(tip, chosen, pch = 19, cex = 1.3, col = "#14627A")
+  segments(centre, 0, centre, 0.85, col = "#B34715", lwd = 2, lty = 2)
+  text(centre, 0.94, sprintf("%.2f%%", centre), col = "#B34715")
+}
+par(old)
+```
+
+For this three-rule example, try every combination of lower and upper
+endpoints. Each row below chooses one endpoint for each rule.
+
+```{r corners}
+choices <- as.matrix(expand.grid(c(0.1, 0.3), c(0.4, 0.8), c(0.2, 0.6)))
+averages <- apply(choices, 1, function(w) weighted.mean(tip, w))
+round(cbind(choices, tip_percent = averages), 2)
+stopifnot(max(abs(range(averages) - c(left[1], right[1]))) < 1e-8)
+```
+
+## Reduce an entire output shape
+
+In a Mamdani model we can use sampled output values and their aggregated
+lower and upper grades in place of the three rule outputs and weights.
+Here we construct one illustrative output band directly, using a pair
+of triangles with the same peak. Each sampled grade may vary within
+the band. There are 78 grades with different endpoints. Enumerating
+all combinations would require 2 raised to the power 78 choices.
+The switch point avoids that search.
+
+```{r band, fig.cap="Two centroids delimit the reduced interval. Its width describes the effect of the allowed grades on the answer."}
+speed <- 0:100
+lo <- as.numeric(evalmf(speed, "trimf", c(30, 50, 70)))
+hi <- as.numeric(evalmf(speed, "trimf", c(10, 50, 90)))
+limits <- c(km.da(lo, hi, speed), km.da(lo, hi, speed, maximum = TRUE))
+round(limits, 2)
+plot(speed, hi, type = "n", xlab = "Fan speed (%)",
+     ylab = "Output grade", las = 1)
+polygon(c(speed, rev(speed)), c(lo, rev(hi)), col = "#ACD9E3",
+        border = "#14627A", lwd = 2)
+abline(v = limits, col = "#B34715", lty = 2, lwd = 2)
+mean(limits)
+```
+
+Reducing the band to two centroid endpoints is **type reduction**.
+Taking their midpoint is a separate step that gives one speed, 50%
+here. The interval describes the variation allowed by our model.
+It carries no probability or confidence level.
+
+**Exercise.** What should happen if the lower and upper curves coincide?
+Use the inner triangle for both.
+
+```{r collapse}
+fixed <- c(km.da(lo, lo, speed), km.da(lo, lo, speed, maximum = TRUE))
+ordinary <- as.numeric(defuzz(speed, lo, "centroid"))
+round(c(fixed, ordinary), 2)
+stopifnot(limits[1] < 50, limits[2] > 50, abs(mean(limits) - 50) < 1e-4,
+          max(abs(fixed - ordinary)) < 1e-4)
+```
+
+**Answer.** Both endpoints give the ordinary type-1 centroid. Each
+possible speed now has a single grade. Use `?km.da` for the algorithm
+references and options. When using `sorted = TRUE`, the values must
+already be in ascending order, with their grades in the same order.
+
+---
+
+**Learning guide 06 of 10**
+
+[Previous · Separate uncertain readings from uncertain labels](modelling-uncertainty.html)
+
+[Next · Combine equations with TSK rules](tsk-models.html)

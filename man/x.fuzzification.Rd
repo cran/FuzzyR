@@ -21,9 +21,9 @@ To convert the crisp input x to a fuzzy membership function with specified fuzzi
 }
 \examples{
 x <- 3
-mf <- x.fuzzification(gbell.fuzzification, x, c(1,2))
+mf <- x.fuzzification(gbell.fuzzification, x, c(1, 2))
 # This is the same as:
-mf <- genmf(gbellmf, c(1,2,x))
+mf <- genmf(gbellmf, c(1, 2, x))
 
 evalmf(1:10, mf)
 }

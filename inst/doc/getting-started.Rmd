@@ -1,0 +1,252 @@
+---
+title: "Getting started with FuzzyR"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{01. Getting started with FuzzyR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6.2, fig.height = 3.6, fig.align = "center")
+```
+
+How fast should a fan run when the room is somewhere between cool and hot?
+A **fuzzy inference system** (FIS) lets you describe the behaviour you want
+in words, then calculates a number from those rules. Several rules can apply
+to the same reading, each to a different degree.
+
+Start with a working example, then build a fan controller and see how
+changing one rule affects the result. Run the code in order in a fresh R
+session. All examples here use illustrative rules and values.
+
+New to R? Run one code block at a time, from top to bottom. The arrow
+`<-` saves a result under a name, `c()` collects values and `cbind()`
+puts columns side by side. A line that starts with `#` is a comment.
+The examples use only data supplied here or with R.
+
+## Try an existing system
+
+The built-in `tipper()` takes two scores from 0 to 10 and suggests a tip as
+a percentage of the bill. Hold the service score at 5 and vary the food
+score. What do you expect for the middle row?
+
+```{r scores}
+library(FuzzyR)
+
+restaurant <- tipper()
+showrule(restaurant)
+scores <- cbind(service = c(5, 5, 5), food = c(0, 5, 10))
+tips <- as.numeric(evalfis(scores, restaurant))
+cbind(scores, tip_percent = round(tips, 2))
+```
+
+The middle row gives 15%. The second rule applies fully because service
+scores 5 out of 10. As the food score increases to 10, the third rule
+also applies fully. The suggested tip rises to about 19.94%. Both rules
+contribute to that answer.
+
+Each row of the input matrix is one case. **Column order matters.**
+`evalfis()` reads the inputs in the order the model defines them, even if
+you give your columns names. Each of these examples has just one output,
+so we use `as.numeric()` to get one number per case.
+
+## Build a fan controller
+
+### Define the inputs and output
+
+Use a **Mamdani** system when you can describe the output in words, such
+as *slow*, *medium* and *fast*. This is the default in `newfis()`.
+Set the operating ranges in degrees Celsius, percent relative humidity
+and percent of maximum fan speed. Each call returns the updated system,
+so keep assigning it back to `design`.
+
+```{r variables}
+design <- newfis("fan")
+design <- addvar(design, "input", "temperature", c(20, 30))
+design <- addvar(design, "input", "humidity", c(40, 80))
+design <- addvar(design, "output", "speed", c(0, 100))
+```
+
+### Give the words a numerical meaning
+
+A **membership function** assigns a grade from 0 (no match) to 1
+(full match). For the trapezoid `trapmf`, the middle two numbers mark
+the flat top. Here *cool* has grade 1 from 20 to 22, then falls to 0
+at 28. The third argument of `addmf()` selects the variable, counting
+from 1 separately for inputs and outputs.
+
+```{r inputs, fig.cap="At 25 degrees both labels have grade 0.5."}
+design <- addmf(design, "input", 1, "cool", "trapmf", c(20, 20, 22, 28))
+design <- addmf(design, "input", 1, "hot", "trapmf", c(22, 28, 30, 30))
+design <- addmf(design, "input", 2, "dry", "trapmf", c(40, 40, 50, 70))
+design <- addmf(design, "input", 2, "humid", "trapmf", c(50, 70, 80, 80))
+
+plotmf(design, "input", 1, xlab = "Temperature (C)", ylab = "Membership")
+points(25, 0.5, pch = 19)
+```
+
+The two grades describe how well each label fits the **same** measured
+temperature. You can check an individual grade with `evalmf()`.
+
+```{r grade}
+as.numeric(evalmf(25, "trapmf", c(20, 20, 22, 28)))
+```
+
+For speed, use triangles (`trimf`). The three numbers are the left edge,
+peak and right edge. The peaks are at 20%, 50% and 80% of full speed.
+
+```{r outputs}
+design <- addmf(design, "output", 1, "slow", "trimf", c(0, 20, 40))
+design <- addmf(design, "output", 1, "medium", "trimf", c(30, 50, 70))
+design <- addmf(design, "output", 1, "fast", "trimf", c(60, 80, 100))
+```
+
+### Connect the labels with rules
+
+Our first design uses medium speed for two combinations, *cool and
+humid* and *hot and dry*.
+
+| Temperature | Dry | Humid |
+|:------------|:-------|:-------|
+| Cool | Slow | Medium |
+| Hot | Medium | Fast |
+
+Each row of the rule matrix has one index per input, then one per output,
+followed by the rule weight and the connective. Indices follow the order
+in which we added labels to each variable. For example, the third row
+means *if hot (2) AND dry (1), then medium (2)*. We give every rule full
+weight (1) and use AND (1). An OR rule would end in 2. A zero in an
+input column tells the rule to ignore that input.
+
+```{r rules}
+rules <- rbind(
+  # temperature, humidity, speed, weight, connective
+  c(1, 1, 1, 1, 1),
+  c(1, 2, 2, 1, 1),
+  c(2, 1, 2, 1, 1),
+  c(2, 2, 3, 1, 1)
+)
+fan <- addrule(design, rules)
+showrule(fan)
+```
+
+### Trace one answer
+
+```{r first-speed}
+as.numeric(evalfis(c(25, 50), fan))
+```
+
+Why **35%**? At 25 degrees, *cool* and *hot* each have grade 0.5. At
+50% humidity, *dry* has grade 1 and *humid* has grade 0.
+
+1. The default AND takes the smaller grade. The first and third rules
+   each fire at 0.5. The other rules have strength 0.
+2. The system clips the *slow* and *medium* triangles at height 0.5
+   and takes the larger height at each possible speed.
+3. The balance point (centroid) of this combined shape gives one speed.
+   Here the combined shape is symmetric about 35%.
+
+```{r centroid, echo=FALSE, fig.cap="The dashed outlines show the original labels. The vertical line marks the balance point of the shaded area."}
+speed_axis <- 0:100
+slow <- as.numeric(evalmf(speed_axis, "trimf", c(0, 20, 40)))
+medium <- as.numeric(evalmf(speed_axis, "trimf", c(30, 50, 70)))
+combined <- pmax(pmin(0.5, slow), pmin(0.5, medium))
+centre <- weighted.mean(speed_axis, combined)
+plot(speed_axis, combined, type = "n", ylim = c(0, 1.1), las = 1,
+     xlab = "Fan speed (%)", ylab = "Membership")
+polygon(speed_axis, combined, col = "#ACD9E3", border = "#14627A", lwd = 2)
+lines(speed_axis, slow, lty = 2, col = "#14627A")
+lines(speed_axis, medium, lty = 2, col = "#14627A")
+text(c(20, 50), 1.04, c("slow", "medium"))
+segments(centre, 0, centre, 0.65, col = "#B34715", lwd = 2)
+text(centre, 0.74, paste0(round(centre), "%"), col = "#B34715")
+```
+
+## Change one rule and test the effect
+
+Suppose the fan should run fast even in dry air when it is hot.
+Change the output of rule 3. Since `addrule()` appends rows, start again
+from `design`, the copy without rules. Keep `fan` for comparison.
+
+```{r compare}
+revised <- rules
+revised[3, 3] <- 3
+new_fan <- addrule(design, revised)
+
+cases <- as.matrix(expand.grid(temperature = c(20, 25, 30),
+                               humidity = c(50, 70)))
+before <- as.numeric(evalfis(cases, fan))
+after <- as.numeric(evalfis(cases, new_fan))
+cbind(cases, before = round(before, 1), after = round(after, 1))
+```
+
+At 30 degrees and 50% humidity the speed rises from 50% to 80%. Even at
+25 degrees it rises from 35% to 50% because the edited rule already
+fires part way. All three results at 70% humidity stay the same. At
+that humidity the *dry* grade is zero.
+
+```{r response, fig.cap="At 50% humidity the revised rule starts affecting speed just above 22 degrees."}
+room <- cbind(temperature = seq(20, 30, by = 0.25), humidity = 50)
+speeds <- cbind(as.numeric(evalfis(room, fan)),
+                as.numeric(evalfis(room, new_fan)))
+colours <- c("#14627A", "#B34715")
+matplot(room[, 1], speeds, type = "l", lty = 1:2, col = colours, lwd = 2,
+        xlab = "Temperature (C)", ylab = "Fan speed (%)", las = 1)
+legend("topleft", c("Original", "Revised"), lty = 1:2, col = colours,
+       lwd = 2, bty = "n")
+```
+
+**Try it yourself.** Change the rule for *cool* and *humid* to *slow*.
+Which of the six cases should change? Check your prediction with
+`showrule()` and `evalfis()`.
+
+**Check your answer.** Only the two humid cases with a positive *cool*
+grade change. Leave the other rules as they were in the original design.
+
+```{r solution}
+practice <- rules
+practice[2, 3] <- 1
+practice_fan <- addrule(design, practice)
+practice_speeds <- as.numeric(evalfis(cases, practice_fan))
+changed <- abs(practice_speeds - before) > 0.001
+cases[changed, , drop = FALSE]
+stopifnot(identical(which(changed), c(4L, 5L)))
+```
+
+## Check your own design
+
+- **Unexpected result?** Check the units, input order and variable ranges
+  with `showfis(fan)`. Read the rules back with `showrule(fan)`. A label
+  index selects a membership function within one variable.
+- **Missing result?** If no rule fires, this Mamdani system returns
+  `NaN`. Look for gaps between labels with `plotmf()` and missing
+  combinations in the rules. Test the operating limits as well as the
+  middle. The following check samples a grid across both inputs.
+
+```{r check}
+grid <- as.matrix(expand.grid(temperature = 20:30, humidity = seq(40, 80, 5)))
+speed <- as.numeric(evalfis(grid, new_fan))
+stopifnot(all(is.finite(speed)), all(speed >= 0 & speed <= 100))
+```
+
+## Choose your next question
+
+- **How do I choose the curves?** [Design membership functions](membership-functions.html)
+  or [trace one Mamdani prediction](rule-inference.html).
+- **Can I see the whole system?** [Inspect, edit and save a model](exploring-models.html).
+- **Where does uncertainty enter?** Start with [readings and labels](modelling-uncertainty.html),
+  then [reduce interval grades](type-reduction.html).
+- **Can rules predict numbers directly?** Try [TSK equations](tsk-models.html)
+  and [learn a model from data](learning-from-data.html).
+- **How do I know which model to use?** [Compare forecast errors](accuracy-measures.html)
+  and [run a type-1 versus interval type-2 experiment](comparing-anfis.html).
+
+---
+
+**Learning guide 01 of 10**
+
+[Next · Design membership functions](membership-functions.html)

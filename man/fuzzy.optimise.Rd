@@ -20,8 +20,8 @@ an approximation of the maximum membership grade in the given domain
 to get an approximation of the maximum membership grade for a given membership function in the domain of [lower, upper]
 }
 \examples{
-mf <- genmf(gbellmf, c(1,2,3))
-x <- seq(4, 5, by=0.01)
+mf <- genmf(gbellmf, c(1, 2, 3))
+x <- seq(4, 5, by = 0.01)
 max(evalmf(x, mf))
 fuzzy.optimise(mf, 4, 5)
 }

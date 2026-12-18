@@ -23,7 +23,6 @@ NULL
 #' @export
 
 anfis.builder <- function(fis) {
-
     LI <- 1
     L1 <- 2
     L2 <- 3
@@ -33,13 +32,15 @@ anfis.builder <- function(fis) {
 
     input.num <- length(fis$input)
     input.mf.num <- NULL
-    for (i in 1:input.num)
+    for (i in 1:input.num) {
         input.mf.num[i] <- length(fis$input[[i]]$mf)
+    }
 
     output.num <- length(fis$output)
     output.mf.num <- NULL
-    for (i in 1:output.num)
+    for (i in 1:output.num) {
         output.mf.num[i] <- length(fis$output[[i]]$mf)
+    }
 
     if (output.num != 1) {
         stop("the fis with multiple outputs is not supported")
@@ -53,8 +54,10 @@ anfis.builder <- function(fis) {
 
     ## initiate the structure of anfis
     # TODO the main properties of fis such as type, methods are also considered to be added
-    anfis <- list(andMethod = fis$andMethod, orMethod = fis$orMethod, impMethod = fis$impMethod, aggMethod = fis$aggMethod,
-                  defuzzMethod = fis$defuzzMethod, rule = fis$rule, layer = NULL)
+    anfis <- list(
+        andMethod = fis$andMethod, orMethod = fis$orMethod, impMethod = fis$impMethod, aggMethod = fis$aggMethod,
+        defuzzMethod = fis$defuzzMethod, rule = fis$rule, layer = NULL
+    )
 
     ## to build layer I, the input layer
     anfis <- anfis.addlayer(anfis, "inputs")
@@ -65,10 +68,12 @@ anfis.builder <- function(fis) {
         if (grepl(".fuzzification", fuzzification.method, fixed = T) == FALSE) {
             fuzzification.method <- paste0(fuzzification.method, ".fuzzification")
         }
-        anfis <- anfis.addnode(anfis, LI, NULL, NULL, NULL, c((1 + offset):(input.mf.num[i] + offset)),
-                               fis$input[[i]]$fuzzification.method, fis$input[[i]]$fuzzification.params,
-                               fis$input[[i]]$range, fis$input[[i]]$name)
-        offset = offset + input.mf.num[i]
+        anfis <- anfis.addnode(
+            anfis, LI, NULL, NULL, NULL, c((1 + offset):(input.mf.num[i] + offset)),
+            fis$input[[i]]$fuzzification.method, fis$input[[i]]$fuzzification.params,
+            fis$input[[i]]$range, fis$input[[i]]$name
+        )
+        offset <- offset + input.mf.num[i]
     }
 
     ## build layer 1 with nodes of rule antecedents (input member functions)
@@ -78,16 +83,18 @@ anfis.builder <- function(fis) {
         for (j in 1:input.mf.num[i]) {
             fan.in <- c(i)
             fan.out <- which(rule.antecedent[, i] == j)
-            anfis <- anfis.addnode(anfis, L1, NULL, NULL, fan.in,
-                                   fan.out, fis$input[[i]]$mf[[j]]$type, fis$input[[i]]$mf[[j]]$params,
-                                   fis$input[[i]]$range, fis$input[[i]]$mf[[j]]$name)
+            anfis <- anfis.addnode(
+                anfis, L1, NULL, NULL, fan.in,
+                fan.out, fis$input[[i]]$mf[[j]]$type, fis$input[[i]]$mf[[j]]$params,
+                fis$input[[i]]$range, fis$input[[i]]$mf[[j]]$name
+            )
         }
     }
 
 
-    #build layer 2 which contains nodes of rule firing strength
-    #build layer 3 which contains nodes of normalised firing strength
-    #build layer 4 which contains nodes of rule consequents
+    # build layer 2 which contains nodes of rule firing strength
+    # build layer 3 which contains nodes of normalised firing strength
+    # build layer 4 which contains nodes of rule consequents
     anfis <- anfis.addlayer(anfis, "firing strength")
     anfis <- anfis.addlayer(anfis, "normalised firing strength")
     anfis <- anfis.addlayer(anfis, "consequent")
@@ -95,8 +102,8 @@ anfis.builder <- function(fis) {
     for (i in 1:rule.num) {
         ## add nodes for layer 2
         offset <- cumsum(c(0, input.mf.num))[1:input.num]
-        fan.in <- rule.antecedent[i,] + offset
-        fan.in <- fan.in[which(rule.antecedent[i,] != 0)]
+        fan.in <- rule.antecedent[i, ] + offset
+        fan.in <- fan.in[which(rule.antecedent[i, ] != 0)]
         anfis <- anfis.addnode(anfis, L2, NULL, NULL, fan.in, c(1:rule.num), NULL, NULL)
 
         ## add nodes for layer 3
@@ -107,8 +114,8 @@ anfis.builder <- function(fis) {
         ##       Less number of nodes need to be considered.
         ## add nodes for layer 4
         fan.in <- c(i)
-        fan.out <- which(rule.consequent[i,] != 0)
-        #offset <- cumsum(c(0, output.mf.num))[1:output.num]
+        fan.out <- which(rule.consequent[i, ] != 0)
+        # offset <- cumsum(c(0, output.mf.num))[1:output.num]
         idx <- rule.consequent[i, 1]
         mf.type <- fis$output[[1]]$mf[[idx]]$type
         mf.params <- fis$output[[1]]$mf[[idx]]$params
@@ -116,7 +123,7 @@ anfis.builder <- function(fis) {
     }
 
 
-    #build layer 5 which contains nodes of final output with defuzziation
+    # build layer 5 which contains nodes of final output with defuzziation
     anfis <- anfis.addlayer(anfis, "output")
     anfis <- anfis.addnode(anfis, L5, NULL, NULL, c(1:rule.num), NULL, NULL, NULL)
     anfis
@@ -162,9 +169,10 @@ anfis.addlayer <- function(anfis, name) {
 ## @author Chao Chen
 
 anfis.addnode <- function(anfis, idx, value = NULL, dedo = NULL, fan.in = NULL, fan.out = NULL, mf.type = NULL, mf.params = NULL, range = NULL, mf.name = NULL) {
-
-    anfis$layer[[idx]]$node <- append(anfis$layer[[idx]]$node,
-                                      list(list(value = value, dedo = dedo, fan.in = fan.in, fan.out = fan.out, mf.type = mf.type, mf.params = mf.params, range = range, mf.name = mf.name)))
+    anfis$layer[[idx]]$node <- append(
+        anfis$layer[[idx]]$node,
+        list(list(value = value, dedo = dedo, fan.in = fan.in, fan.out = fan.out, mf.type = mf.type, mf.params = mf.params, range = range, mf.name = mf.name))
+    )
 
     anfis
 }
@@ -181,7 +189,7 @@ anfis.addnode <- function(anfis, idx, value = NULL, dedo = NULL, fan.in = NULL, 
 #' anfis <- anfis.builder(fis)
 #' data.num <- 5
 #' input.num <- length(fis$input)
-#' input.stack <- matrix(rnorm(data.num*input.num), ncol=input.num)
+#' input.stack <- matrix(rnorm(data.num * input.num), ncol = input.num)
 #' y <- matrix(rnorm(data.num))
 #' data.trn <- cbind(input.stack, y)
 #' anfis.eval(anfis, input.stack)
@@ -189,7 +197,6 @@ anfis.addnode <- function(anfis, idx, value = NULL, dedo = NULL, fan.in = NULL, 
 #' @export
 
 anfis.eval <- function(anfis, input.stack) {
-
     output.LI <- anfis.LI.eval(anfis, input.stack)
     output.L1 <- anfis.L1.eval(anfis, output.LI, input.stack)
     output.L2 <- anfis.L2.eval(anfis, output.L1)
@@ -227,12 +234,14 @@ anfis.eval <- function(anfis, input.stack) {
 #' anfis <- anfis.builder(fis)
 #' data.num <- 5
 #' input.num <- length(fis$input)
-#' input.stack <- matrix(rnorm(data.num*input.num), ncol=input.num)
+#' input.stack <- matrix(rnorm(data.num * input.num), ncol = input.num)
 #' y <- matrix(rnorm(data.num))
 #' data.trn <- cbind(input.stack, y)
 #' anfis.eval(anfis, input.stack)
-#' anfis.final <- anfis.optimise(anfis, data.trn, epoch.total=500,
-#'                                  stepsize=0.01, rate.inc=1.1, rate.dec=0.9)
+#' anfis.final <- anfis.optimise(anfis, data.trn,
+#'     epoch.total = 500,
+#'     stepsize = 0.01, rate.inc = 1.1, rate.dec = 0.9
+#' )
 #' @author Chao Chen
 #' @references
 #' [1] C. Chen, R. John, J. Twycross, and J. M. Garibaldi, “An extended ANFIS architecture and its learning properties for type-1 and interval type-2 models,” in Proceedings IEEE International Conference on Fuzzy Systems, 2016, pp. 602–609. \cr
@@ -243,7 +252,6 @@ anfis.eval <- function(anfis, input.stack) {
 #' @export
 
 anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, stepsize = 0.1, rate.inc = 1.1, rate.dec = 0.9, method = c("gradient", "lse"), err.log = F, online = 0, lambda = 1, opt.by = "err.opt", err.trn.fix = T) {
-
     LI <- 1
     L1 <- 1 + 1
     L2 <- 1 + 2
@@ -298,8 +306,8 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
 
     while (epoch <= epoch.total) {
         if (online == 1) {
-            input.stack <- matrix(input.stack.all[p,], nrow = 1)
-            target <- matrix(target.all[p,], nrow = 1)
+            input.stack <- matrix(input.stack.all[p, ], nrow = 1)
+            target <- matrix(target.all[p, ], nrow = 1)
         }
 
         output.LI <- anfis.LI.eval(anfis, input.stack)
@@ -323,7 +331,7 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
 
         if (online == 1) {
             ## option 2
-            #anfis.output.tmp[p] <- output.L5
+            # anfis.output.tmp[p] <- output.L5
 
             ## option 3
             output.L3.tmp <- lapply(1:length(output.L3), function(i) rbind(output.L3.tmp[[i]], output.L3[[i]]))
@@ -332,10 +340,10 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
         if (p == data.num) {
             if (online == 1) {
                 ## option 1
-                #anfis.output <- anfis.eval(anfis, input.stack.all)
+                # anfis.output <- anfis.eval(anfis, input.stack.all)
 
                 ## option 2
-                #anfis.output <- anfis.output.tmp
+                # anfis.output <- anfis.output.tmp
 
                 ## option 3
                 output.L4.mf.tmp <- anfis.L4.mf.eval(anfis, input.stack.all)
@@ -349,16 +357,16 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
 
             if (err.log) {
                 err.tmp <- fuzzyr.accuracy(anfis.output, data.trn[, (input.num + 1)], data.trn[, input.num], scale.mase)
-                .GlobalEnv$err.opt[epoch,] <- err.tmp
+                .GlobalEnv$err.opt[epoch, ] <- err.tmp
 
                 if (err.trn.fix) {
                     err.tmp <- fuzzyr.accuracy(anfis.eval(anfis, data.trn[, 1:input.num]), data.trn[, (input.num + 1)], data.trn[, input.num], scale.mase)
                 }
-                .GlobalEnv$err.trn[epoch,] <- err.tmp
+                .GlobalEnv$err.trn[epoch, ] <- err.tmp
 
                 if (!is.null(data.chk)) {
                     err.tmp <- fuzzyr.accuracy(anfis.eval(anfis, data.chk[, 1:input.num]), data.chk[, (input.num + 1)], data.chk[, input.num], scale.mase)
-                    .GlobalEnv$err.chk[epoch,] <- err.tmp
+                    .GlobalEnv$err.chk[epoch, ] <- err.tmp
                 }
 
                 theta.L1.tmp <- NULL
@@ -398,7 +406,7 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
                 err.epoch <- err.opt.rmse
             }
 
-            #cat(" epoch[", epoch, "], err=", err.epoch, "\n")
+            # cat(" epoch[", epoch, "], err=", err.epoch, "\n")
             if (err.epoch < err.min) {
                 err.min <- err.epoch
                 err.min.rec.tmp <- c(err.min.rec.tmp, err.min)
@@ -411,8 +419,8 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
 
             ## to update step_size
 
-            #cat("epoch - epoch.last: ", epoch - epoch.last, "\n")
-            #cat("stepsize: ", stepsize, "\n")
+            # cat("epoch - epoch.last: ", epoch - epoch.last, "\n")
+            # cat("stepsize: ", stepsize, "\n")
 
             err.opt.rec <- c(err.opt.rec, err.opt.rmse)
             if (epoch - epoch.last >= 4) {
@@ -424,9 +432,9 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
                     stepsize <- stepsize * rate.inc
                     epoch.last <- epoch
                 } else if (decflag.sum <= 0) {
-                    #} else if( identical(decflag, c(-1,1,-1,1)) ) {
-                    stepsize = stepsize * rate.dec
-                    epoch.last = epoch
+                    # } else if( identical(decflag, c(-1,1,-1,1)) ) {
+                    stepsize <- stepsize * rate.dec
+                    epoch.last <- epoch
                 }
             }
         }
@@ -457,7 +465,9 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
         if (online == 1 && p < data.num) {
             p <- p + 1
         } else {
-            if (online == 1) { p <- 1 }
+            if (online == 1) {
+                p <- 1
+            }
             epoch <- epoch + 1
         }
     }
@@ -481,17 +491,16 @@ anfis.optimise <- function(anfis, data.trn, data.chk = NULL, epoch.total = 100, 
 ## @references
 
 anfis.optimise.gradient <- function(anfis, L, de.dp, stepsize) {
-
     de.dp.sum <- lapply(de.dp, apply, 2, sum)
-    len = sqrt(sum(unlist(de.dp.sum)^2))
+    len <- sqrt(sum(unlist(de.dp.sum)^2))
 
     if (len != 0) {
         eta <- stepsize / len
         for (i in 1:length(de.dp.sum)) {
             mf.params <- anfis$layer[[L]]$node[[i]]$mf.params - eta * de.dp.sum[[i]]
             mf.type <- anfis$layer[[L]]$node[[i]]$mf.type
-            if ((mf.type == "it2gbellmf" && sign(mf.params[3]) * abs(mf.params[1]) > sign(mf.params[3]) * abs(mf.params[2]))
-                || (mf.type == "itlinearmf" && mf.params[1] > mf.params[2])) {
+            if ((mf.type == "it2gbellmf" && sign(mf.params[3]) * abs(mf.params[1]) > sign(mf.params[3]) * abs(mf.params[2])) ||
+                (mf.type == "itlinearmf" && mf.params[1] > mf.params[2])) {
                 #                    mf.params[1] <- mf.params[2]
                 mf.params[c(1, 2)] <- mf.params[c(2, 1)]
             }
@@ -518,7 +527,6 @@ anfis.optimise.gradient <- function(anfis, L, de.dp, stepsize) {
 ## @references
 
 anfis.optimise.lse <- function(anfis, output.L3, input.stack, target, online = 0, lambda = 1) {
-
     #    if(mean(sapply(output.L3, ncol)) != 1) {
     #        stop("lse method here can only be used with type-1 anfis")
     #    }
@@ -538,7 +546,7 @@ anfis.optimise.lse <- function(anfis, output.L3, input.stack, target, online = 0
     B <- target
 
     if (!online || is.null(anfis$S)) {
-        #if(is.null(anfis$S)) {
+        # if(is.null(anfis$S)) {
         S <- 999999 * diag(ncol(A))
         if (!online) {
             theta <- matrix(rep(0, node.num * ncol(input.x)), ncol = 1)
@@ -551,8 +559,8 @@ anfis.optimise.lse <- function(anfis, output.L3, input.stack, target, online = 0
     }
 
     for (i in 1:data.num) {
-        ai = A[i,]
-        bi = B[i,]
+        ai <- A[i, ]
+        bi <- B[i, ]
 
         ## (S %*% ai) %*% (t(ai) %*% S) is much more efficient than (S %*% ai %*% t(ai) %*% S)
         S <- (1 / lambda) * (S - (S %*% ai) %*% (t(ai) %*% S) / c(lambda + (t(ai) %*% S %*% ai)))
@@ -584,7 +592,6 @@ anfis.optimise.lse <- function(anfis, output.L3, input.stack, target, online = 0
 #' @export
 
 anfis.LI.eval <- function(anfis, input.stack) {
-
     L <- 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -614,7 +621,6 @@ anfis.LI.eval <- function(anfis, input.stack) {
 #' @export
 
 anfis.L1.eval <- function(anfis, output.LI, input.stack) {
-
     L <- 1 + 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -659,7 +665,6 @@ anfis.L1.eval <- function(anfis, output.LI, input.stack) {
 #' @export
 
 anfis.L2.eval <- function(anfis, output.L1) {
-
     L <- 2 + 1
     node.num <- length(anfis$layer[[L]]$node)
     n <- nrow(output.L1[[1]])
@@ -674,10 +679,10 @@ anfis.L2.eval <- function(anfis, output.L1) {
         FUN <- match.fun(rule.connector[i])
         fan.in <- anfis$layer[[L]]$node[[i]]$fan.in
 
-        #rule.strength <- output.L1[[fan.in[1]]]
-        #for( j in fan.in[-1] ) {
+        # rule.strength <- output.L1[[fan.in[1]]]
+        # for( j in fan.in[-1] ) {
         #    rule.strength <- matrix(mapply(FUN, rule.strength, output.L1[[j]]), nrow=n)
-        #}
+        # }
 
         ## an alternative approach for calculating the above rule.strength
         rule.strength <- Reduce(FUN, output.L1[fan.in])
@@ -711,7 +716,6 @@ anfis.L2.eval <- function(anfis, output.L1) {
 #' @export
 
 anfis.L2.which <- function(anfis, output.L2, output.L4.mf) {
-
     L <- 2 + 1
     node.num <- length(anfis$layer[[L]]$node)
     n <- nrow(output.L2[[1]])
@@ -733,8 +737,8 @@ anfis.L2.which <- function(anfis, output.L2, output.L4.mf) {
             w.which.lower <- km.da(w.lower, w.upper, f.lower, maximum = F, w.which = T)
             w.which.upper <- km.da(w.lower, w.upper, f.upper, maximum = T, w.which = T)
 
-            output.L2.which.lower <- lapply(1:node.num, function(idx) rbind(output.L2.which.lower[[idx]], if (col.num[idx] == 1) TRUE else w.which.lower[idx,]))
-            output.L2.which.upper <- lapply(1:node.num, function(idx) rbind(output.L2.which.upper[[idx]], if (col.num[idx] == 1) TRUE else w.which.upper[idx,]))
+            output.L2.which.lower <- lapply(1:node.num, function(idx) rbind(output.L2.which.lower[[idx]], if (col.num[idx] == 1) TRUE else w.which.lower[idx, ]))
+            output.L2.which.upper <- lapply(1:node.num, function(idx) rbind(output.L2.which.upper[[idx]], if (col.num[idx] == 1) TRUE else w.which.upper[idx, ]))
         }
         output.L2.which <- list(output.L2.which.lower, output.L2.which.upper)
     }
@@ -756,7 +760,6 @@ anfis.L2.which <- function(anfis, output.L2, output.L4.mf) {
 #' @export
 
 anfis.L3.eval <- function(anfis, output.L2, output.L2.which) {
-
     L <- 3 + 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -773,9 +776,9 @@ anfis.L3.eval <- function(anfis, output.L2, output.L2.which) {
         n <- nrow(output.L2[[1]])
         output.L3 <- vector("list", node.num)
         for (i in 1:n) {
-            w.L2 <- unlist(sapply(output.L2, function(x) x[i,]))
-            w.which.lower <- unlist(sapply(output.L2.which[[1]], function(x) x[i,]))
-            w.which.upper <- unlist(sapply(output.L2.which[[2]], function(x) x[i,]))
+            w.L2 <- unlist(sapply(output.L2, function(x) x[i, ]))
+            w.which.lower <- unlist(sapply(output.L2.which[[1]], function(x) x[i, ]))
+            w.which.upper <- unlist(sapply(output.L2.which[[2]], function(x) x[i, ]))
 
             w.normal.lower <- if (sum(w.L2[w.which.lower]) != 0) w.L2[w.which.lower] / sum(w.L2[w.which.lower]) else 1 / node.num
             w.normal.upper <- if (sum(w.L2[w.which.upper]) != 0) w.L2[w.which.upper] / sum(w.L2[w.which.upper]) else 1 / node.num
@@ -799,7 +802,6 @@ anfis.L3.eval <- function(anfis, output.L2, output.L2.which) {
 #' @export
 
 anfis.L4.mf.eval <- function(anfis, input.stack) {
-
     L <- 4 + 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -830,7 +832,6 @@ anfis.L4.mf.eval <- function(anfis, input.stack) {
 #' @export
 
 anfis.L4.eval <- function(output.L3, output.L4.mf) {
-
     output.L4 <- mapply(function(x, y) matrix(mapply("*", x, y), nrow = nrow(x)), output.L3, output.L4.mf, SIMPLIFY = F)
     output.L4
 }
@@ -846,11 +847,12 @@ anfis.L4.eval <- function(output.L3, output.L4.mf) {
 #' @author Chao Chen
 #' @export
 anfis.L5.eval <- function(output.L4) {
-
     col.L4 <- mean(sapply(output.L4, ncol))
 
     if (col.L4 != 1) {
-        output.L4 <- lapply(output.L4, function(x) { cbind(x[, 1], x[, ncol(x)]) })
+        output.L4 <- lapply(output.L4, function(x) {
+            cbind(x[, 1], x[, ncol(x)])
+        })
     }
 
     n.row <- nrow(output.L4[[1]])
@@ -929,7 +931,6 @@ anfis.dE.dO4 <- function(anfis, de.do5, do5.do4) {
 #' @export
 
 anfis.dE.dP4 <- function(anfis, de.do4, output.L3, input.stack) {
-
     L <- 4 + 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -939,7 +940,7 @@ anfis.dE.dP4 <- function(anfis, de.do4, output.L3, input.stack) {
     de.dp4 <- list()
     for (i in 1:node.num) {
         conse.mf.type <- anfis$layer[[L]]$node[[i]]$mf.type
-        #conse.mf.params <- anfis$layer[[L]]$node[[i]]$mf.params
+        # conse.mf.params <- anfis$layer[[L]]$node[[i]]$mf.params
 
         tmp <- matrix(mapply("*", output.L3[[i]], de.do4[[i]]), nrow = n)
 
@@ -984,7 +985,9 @@ anfis.dO4.dO3 <- function(output.L4, output.L4.mf) {
 #' @export
 
 anfis.dE.dO3 <- function(de.do4, do4.do3, output.L3) {
-    de.do3 <- mapply(function(x, y, z) { if (ncol(z) == 1) matrix(apply(x * y, 1, sum)) else x * y }, de.do4, do4.do3, output.L3, SIMPLIFY = F)
+    de.do3 <- mapply(function(x, y, z) {
+        if (ncol(z) == 1) matrix(apply(x * y, 1, sum)) else x * y
+    }, de.do4, do4.do3, output.L3, SIMPLIFY = F)
     de.do3
 }
 
@@ -1001,7 +1004,6 @@ anfis.dE.dO3 <- function(de.do4, do4.do3, output.L3) {
 #' @export
 
 anfis.dO3.dO2 <- function(anfis, output.L2, output.L2.which) {
-
     L <- 2 + 1
     node.num <- length(anfis$layer[[L]]$node)
     row.num <- nrow(output.L2[[1]])
@@ -1011,31 +1013,31 @@ anfis.dO3.dO2 <- function(anfis, output.L2, output.L2.which) {
     for (i in 1:length(output.L2.which)) {
         tmp1 <- matrix(unlist(output.L2), nrow = row.num)
         tmp2 <- matrix(unlist(output.L2.which[[i]]), nrow = row.num)
-        tmp3 <- t(sapply(1:row.num, function(idx) tmp1[idx,][tmp2[idx,]]))
+        tmp3 <- t(sapply(1:row.num, function(idx) tmp1[idx, ][tmp2[idx, ]]))
         output.L2.w <- append(output.L2.w, list(tmp3))
         output.L2.sum <- append(output.L2.sum, list(matrix(apply(tmp3, 1, sum))))
     }
 
     do3.do2 <- list()
     for (i in 1:node.num) {
-        #fan.out <- anfis$layer[[L]]$node[[i]]$fan.out
+        # fan.out <- anfis$layer[[L]]$node[[i]]$fan.out
         do3.do2.tmp.k <- list()
         for (k in 1:length(output.L2.which)) {
             do3.do2.tmp.j <- list()
             for (j in 1:node.num) {
                 if (i == j) {
                     # output.L2.sum[[k]]^2 may be zero if output.L2.sum[[k]] is too small
-                    #tmp <- (output.L2.sum[[k]] - output.L2.w[[k]][,i]) / output.L2.sum[[k]]^2
+                    # tmp <- (output.L2.sum[[k]] - output.L2.w[[k]][,i]) / output.L2.sum[[k]]^2
                     tmp <- (output.L2.sum[[k]] - output.L2.w[[k]][, i]) /
                         output.L2.sum[[k]] /
                         output.L2.sum[[k]]
-                    tmp[is.nan(tmp)] = 1 / node.num
+                    tmp[is.nan(tmp)] <- 1 / node.num
                 } else {
-                    #tmp <- -output.L2.w[[k]][,j] / output.L2.sum[[k]]^2
+                    # tmp <- -output.L2.w[[k]][,j] / output.L2.sum[[k]]^2
                     tmp <- -output.L2.w[[k]][, j] /
                         output.L2.sum[[k]] /
                         output.L2.sum[[k]]
-                    tmp[is.nan(tmp)] = 1 / node.num
+                    tmp[is.nan(tmp)] <- 1 / node.num
                 }
                 do3.do2.tmp.j <- append(do3.do2.tmp.j, list(c(tmp) * output.L2.which[[k]][[i]]))
             }
@@ -1060,7 +1062,6 @@ anfis.dO3.dO2 <- function(anfis, output.L2, output.L2.which) {
 #' @export
 
 anfis.dE.dO2 <- function(de.do3, do3.do2) {
-
     node.num <- length(do3.do2)
 
     de.do2 <- list()
@@ -1095,7 +1096,6 @@ anfis.dE.dO2 <- function(de.do3, do3.do2) {
 #' @export
 
 anfis.dO2.dO1 <- function(anfis, output.L2, output.L1) {
-
     L <- 1 + 1
     node.num <- length(output.L1)
     row.num <- nrow(output.L1[[1]])
@@ -1106,7 +1106,7 @@ anfis.dO2.dO1 <- function(anfis, output.L2, output.L1) {
 
         do2.do1.i <- list()
         for (j in fan.out) {
-            #do2.do1.j <- matrix(mapply(function(x, y) ifelse(y!=0, x/y, 0), output.L2[[j]], output.L1[[i]]), nrow=row.num)
+            # do2.do1.j <- matrix(mapply(function(x, y) ifelse(y!=0, x/y, 0), output.L2[[j]], output.L1[[i]]), nrow=row.num)
 
             ## An alternative approach to calculate do2.do1.j above
             fan.in <- anfis$layer[[L + 1]]$node[[j]]$fan.in
@@ -1147,7 +1147,6 @@ anfis.dO2.dO1 <- function(anfis, output.L2, output.L1) {
 #' @export
 
 anfis.dE.dO1 <- function(anfis, output.L1, de.do2, do2.do1) {
-
     L <- 1 + 1
     node.num <- length(do2.do1)
     row.num <- nrow(output.L1[[1]])
@@ -1187,7 +1186,6 @@ anfis.dE.dO1 <- function(anfis, output.L1, de.do2, do2.do1) {
 #' @export
 
 anfis.dE.dP1 <- function(anfis, de.do1, input.stack) {
-
     L <- 1 + 1
     node.num <- length(anfis$layer[[L]]$node)
 
@@ -1241,8 +1239,10 @@ anfis.dE.dP1.gbellmf <- function(de.do1, x, mf.params) {
 anfis.dE.dP1.it2gbellmf <- function(de.do1, x, mf.params) {
     de.dp1.it2gbellmf.lower <- c(de.do1[, 1]) * anfis.dMF.dP.gbellmf(x, mf.params[-2])
     de.dp1.it2gbellmf.upper <- c(de.do1[, 2]) * anfis.dMF.dP.gbellmf(x, mf.params[-1])
-    de.dp1.gbellmf <- cbind(as.matrix(de.dp1.it2gbellmf.lower[, 1]), as.matrix(de.dp1.it2gbellmf.upper[, 1]),
-                            matrix(de.dp1.it2gbellmf.lower[, -1] + de.dp1.it2gbellmf.upper[, -1], ncol = 2))
+    de.dp1.gbellmf <- cbind(
+        as.matrix(de.dp1.it2gbellmf.lower[, 1]), as.matrix(de.dp1.it2gbellmf.upper[, 1]),
+        matrix(de.dp1.it2gbellmf.lower[, -1] + de.dp1.it2gbellmf.upper[, -1], ncol = 2)
+    )
 }
 
 
@@ -1256,48 +1256,44 @@ anfis.dE.dP1.it2gbellmf <- function(de.do1, x, mf.params) {
 #' @export
 
 anfis.dMF.dP.gbellmf <- function(x, mf.params) {
+    a <- mf.params[1]
+    b <- mf.params[2]
+    c <- mf.params[3]
 
-    a = mf.params[1]
-    b = mf.params[2]
-    c = mf.params[3]
-
-    denom = 0
+    denom <- 0
 
     if (a == 0) {
         stop("anfis.dE.dP1.gbellmf: a == 0 founded!")
     }
 
-    tmp1 = ((x - c) / a)^2
-    tmp2 = tmp1^b
-    denom = (1 + tmp2)^2
+    tmp1 <- ((x - c) / a)^2
+    tmp2 <- tmp1^b
+    denom <- (1 + tmp2)^2
 
-    dmf.dp = NULL
+    dmf.dp <- NULL
     # partial mf to partial a
-    #tmp = (2*b*tmp2)/(a*denom)
-    tmp = (2 * b * tmp2) / (1 + tmp2) / a / (1 + tmp2)
-    tmp[tmp2 == Inf] = 0
-    tmp[which(is.nan(tmp))] = 0
-    tmp[tmp == Inf] = 0
-    dmf.dp = cbind(dmf.dp, tmp)
+    # tmp = (2*b*tmp2)/(a*denom)
+    tmp <- (2 * b * tmp2) / (1 + tmp2) / a / (1 + tmp2)
+    tmp[tmp2 == Inf] <- 0
+    tmp[which(is.nan(tmp))] <- 0
+    tmp[tmp == Inf] <- 0
+    dmf.dp <- cbind(dmf.dp, tmp)
 
     # partial mf to partial b
-    #tmp = -1*log(tmp1)*tmp2/denom
-    tmp = -1 * log(tmp1) * tmp2 / (1 + tmp2) / (1 + tmp2)
-    tmp[tmp1 == 0] = 0
-    tmp[which(is.nan(tmp))] = 0
-    tmp[tmp == Inf] = 0
-    dmf.dp = cbind(dmf.dp, tmp)
+    # tmp = -1*log(tmp1)*tmp2/denom
+    tmp <- -1 * log(tmp1) * tmp2 / (1 + tmp2) / (1 + tmp2)
+    tmp[tmp1 == 0] <- 0
+    tmp[which(is.nan(tmp))] <- 0
+    tmp[tmp == Inf] <- 0
+    dmf.dp <- cbind(dmf.dp, tmp)
 
     # partial mf to partial c
-    #tmp = (2*b*tmp2)/((x - c)*(denom))
-    tmp = (2 * b * tmp2) /
-        (x - c) /
-        (1 + tmp2) /
-        (1 + tmp2)
-    tmp[x == c] = 0
-    tmp[which(is.nan(tmp))] = 0
-    tmp[tmp == Inf] = 0
-    dmf.dp = cbind(dmf.dp, tmp)
+    # tmp = (2*b*tmp2)/((x - c)*(denom))
+    tmp <- (2 * b * tmp2) / (x - c) / (1 + tmp2) / (1 + tmp2)
+    tmp[x == c] <- 0
+    tmp[which(is.nan(tmp))] <- 0
+    tmp[tmp == Inf] <- 0
+    dmf.dp <- cbind(dmf.dp, tmp)
 
     colnames(dmf.dp) <- NULL
     dmf.dp

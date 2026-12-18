@@ -7,7 +7,7 @@
 tipper()
 }
 \value{
-A fis is return
+A fuzzy inference system.
 }
 \description{
 A function used primarily for example purposes, it creates a fis with two input (service & food), output variables (tip) and their membership functions.

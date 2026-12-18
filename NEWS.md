@@ -1,4 +1,19 @@
-# *News*
+# FuzzyR 2.3.3
+
+* Update the maintainer address and provide package and paper references
+  through `citation()`.
+* Add a package overview and ten worked tutorials on membership functions,
+  rule design, inference, model inspection, uncertainty, TSK models,
+  ANFIS training and forecast accuracy.
+* Restore the default singleton input method when reading a saved FIS.
+* Correct the `genmf()` documentation and the default slider limits in
+  `tipperGUI2()`.
+* Fix interval type-2 non-singleton inference, single-rule aggregation
+  and repeated calls to `evalfis()` with different grid resolutions.
+* Keep the `evalfis()` cache inside the package. The function no longer
+  creates or overwrites workspace objects such as `GLOBAL_FIS` and `D_out`.
+* Keep two-dimensional rule tables when `fis.builder()` selects one rule
+  and use an unbounded TSK output range without warnings.
 
 # FuzzyR 2.3.2
 
@@ -58,7 +73,7 @@
 ## New features
 
 * Add Interval Type-2 ANFIS.
-* Add accuracy measure UMBRAE: [A new accuracy measure based on bounded relative error for time series forecasting](http://dx.doi.org/10.1371/journal.pone.0174202). 
+* Add accuracy measure UMBRAE: [A new accuracy measure based on bounded relative error for time series forecasting](https://doi.org/10.1371/journal.pone.0174202).
 * Add functions: `fuzzyr.match.fun`, `fuzzyr.accuracy`, `km.da`, `it2gbellmf`, `it2gbell.fuzzification`.
 
 ## Bug fixes

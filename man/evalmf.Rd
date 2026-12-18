@@ -14,7 +14,7 @@ See details below for more information.}
 Membership grade(s)
 }
 \description{
-To obtain the corresponding membership grade(s) for given crsip input(s) x
+To obtain the corresponding membership grade(s) for given crisp input(s) x
 }
 \details{
 \itemize{
@@ -34,16 +34,20 @@ Usage:
 }
 }
 \examples{
-evalmf(5, mf.type=gbellmf, mf.params=c(1,2,3))
-evalmf(1:10, mf.type=gbellmf, mf.params=c(1,2,3))
-evalmf(1:10, mf.type=gbellmf, mf.params=c(1,2,3), fuzzification.method='gauss',
-         fuzzification.params=1, firing.method='tnorm.min.max', input.range=c(0,10))
+evalmf(5, mf.type = gbellmf, mf.params = c(1, 2, 3))
+evalmf(1:10, mf.type = gbellmf, mf.params = c(1, 2, 3))
+evalmf(1:10,
+    mf.type = gbellmf, mf.params = c(1, 2, 3), fuzzification.method = "gauss",
+    fuzzification.params = 1, firing.method = "tnorm.min.max", input.range = c(0, 10)
+)
 
-mf <- genmf('gbellmf', c(1,2,3))
+mf <- genmf("gbellmf", c(1, 2, 3))
 evalmf(5, mf)
 evalmf(1:10, mf)
-evalmf(1:10, mf, fuzzification.method='gauss', fuzzification.params=1,
-         firing.method='tnorm.min.max', input.range=c(0,10))
+evalmf(1:10, mf,
+    fuzzification.method = "gauss", fuzzification.params = 1,
+    firing.method = "tnorm.min.max", input.range = c(0, 10)
+)
 }
 \author{
 Chao Chen

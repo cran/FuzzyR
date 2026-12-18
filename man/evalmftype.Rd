@@ -20,8 +20,8 @@ Membership grade(s)
 To obtain the corresponding membership grade(s) for crisp input(s) x
 }
 \examples{
-evalmftype(5, mf.type=gbellmf, mf.params=c(1,2,3))
-evalmftype(1:10, mf.type=gbellmf, mf.params=c(1,2,3))
+evalmftype(5, mf.type = gbellmf, mf.params = c(1, 2, 3))
+evalmftype(1:10, mf.type = gbellmf, mf.params = c(1, 2, 3))
 }
 \author{
 Chao Chen
